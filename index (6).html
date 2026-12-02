@@ -1,0 +1,1757 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Brigada PSI 3D · Sismo, triage y PAP por edades</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Barlow+Condensed:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --tinta:#1F2328; --gris:#5E5A52; --carton:#F1E9D6; --carton2:#E6DAC0; --linea:#CDBF9F;
+  --rojo:#D7263D; --amarillo:#F2B705; --verde:#2E933C; --naranja:#FF6B1A; --pend:#8C877C;
+  --cond:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  --body:"Atkinson Hyperlegible",Verdana,system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#D8CBB8;font-family:var(--body);color:var(--tinta);-webkit-tap-highlight-color:transparent}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button{font-family:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--naranja);outline-offset:2px}
+[hidden]{display:none!important}
+
+/* HUD */
+#hud{position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);left:8px;right:8px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;z-index:5;pointer-events:none}
+#hudL{display:flex;flex-direction:column;gap:6px;pointer-events:auto;max-width:72%}
+#reloj{font-family:var(--cond);font-weight:800;font-size:22px;color:#fff;background:var(--tinta);padding:2px 10px;border-radius:4px;align-self:flex-start;letter-spacing:.5px}
+#vics{display:flex;flex-wrap:wrap;gap:6px}
+.vt{position:relative;display:flex;align-items:center;gap:6px;background:var(--carton);border:1.5px solid var(--tinta);border-left:8px solid var(--pend);padding:4px 8px 4px 6px;font-family:var(--cond);font-weight:700;font-size:15px;clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,0 100%)}
+.vt .arr{display:inline-block;width:12px;text-align:center}
+.vt .mb{width:40px;height:6px;background:#CFC3A8;overflow:hidden}
+.vt .mb i{display:block;height:100%}
+.vt.R{border-left-color:var(--rojo)}.vt.A{border-left-color:var(--amarillo)}.vt.V{border-left-color:var(--verde)}
+.vt.alerta{animation:parpadeo .7s infinite}
+@keyframes parpadeo{50%{background:#F7C4C9}}
+#hudR{display:flex;gap:6px;pointer-events:auto}
+.hb{font-family:var(--cond);font-weight:700;font-size:16px;letter-spacing:.3px;background:var(--tinta);color:#fff;border:none;padding:7px 12px;border-radius:4px}
+.hb.go{background:var(--naranja)}
+#radio{position:fixed;right:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);width:min(360px,calc(100vw - 20px));z-index:5;pointer-events:none;display:flex;flex-direction:column;gap:4px}
+.rmsg{background:rgba(31,35,40,.9);color:#F1E9D6;padding:7px 10px 7px 10px;font-size:14px;line-height:1.35;border-left:4px solid var(--naranja);animation:entra .35s ease}
+.rmsg b{font-family:var(--cond);color:var(--naranja);font-size:15px;margin-right:6px}
+@keyframes entra{from{transform:translateX(30px);opacity:0}}
+#talk{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 22px);z-index:6;font-family:var(--cond);font-weight:800;font-size:21px;letter-spacing:.4px;background:var(--naranja);color:#fff;border:3px solid var(--tinta);padding:10px 22px;border-radius:4px;box-shadow:4px 4px 0 var(--tinta)}
+#talk:active{transform:translateX(-50%) translate(3px,3px);box-shadow:1px 1px 0 var(--tinta)}
+#hint{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 120px);background:rgba(31,35,40,.85);color:#fff;padding:6px 12px;font-size:14px;z-index:4;pointer-events:none;white-space:nowrap}
+#joy{position:fixed;left:calc(env(safe-area-inset-left,0px) + 22px);bottom:calc(env(safe-area-inset-bottom,0px) + 22px);width:124px;height:124px;border-radius:50%;background:rgba(31,35,40,.18);border:2px solid rgba(31,35,40,.45);z-index:5;display:none;touch-action:none}
+#knob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:var(--naranja);border:3px solid var(--tinta)}
+.coarse #joy:not([hidden]){display:block}
+.coarse #radio{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 190px);right:8px;width:min(300px,calc(100vw - 16px))}
+.coarse .rmsg{font-size:13px;padding:5px 8px}
+#shake{position:fixed;inset:0;pointer-events:none;z-index:3;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 40%,rgba(120,80,30,.45));opacity:0;transition:opacity .3s}
+#shake.on{opacity:1}
+
+/* Paneles con forma de tarjeta de triage */
+.ov{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:14px;padding-top:calc(env(safe-area-inset-top,0px) + 14px);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 14px);background:rgba(31,35,40,.55);overflow:auto}
+.tag{position:relative;background:var(--carton);width:100%;max-width:660px;max-height:100%;overflow:auto;border:2px solid var(--tinta);box-shadow:8px 8px 0 rgba(31,35,40,.85);clip-path:polygon(0 18px,18px 0,calc(100% - 18px) 0,100% 18px,100% 100%,0 100%)}
+.tag::before{content:"";position:absolute;top:12px;left:50%;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:#7D7466;box-shadow:inset 0 0 0 3px var(--carton2)}
+.banda{height:44px;background:var(--pend);display:flex;align-items:flex-end;justify-content:space-between;padding:0 18px 6px;font-family:var(--cond);font-weight:800;color:#fff;font-size:15px;letter-spacing:.6px}
+.banda.R{background:var(--rojo)}.banda.A{background:var(--amarillo);color:var(--tinta)}.banda.V{background:var(--verde)}
+.pad{padding:18px 20px 16px}
+h1,h2,h3{font-family:var(--cond);margin:0;line-height:1.05;letter-spacing:.2px}
+h1{font-size:clamp(40px,9vw,60px);font-weight:800}
+h2{font-size:30px;font-weight:800}
+h3{font-size:23px;font-weight:700}
+p{line-height:1.5;margin:.55em 0}
+.muted{color:var(--gris);font-size:14px}
+.btn{font-family:var(--cond);font-weight:800;font-size:19px;letter-spacing:.3px;border:2px solid var(--tinta);background:var(--tinta);color:#fff;padding:9px 18px;border-radius:3px}
+.btn.sec{background:transparent;color:var(--tinta)}
+.btn.nar{background:var(--naranja);border-color:var(--tinta)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+input[type=text],input[type=password],textarea{width:100%;font:inherit;font-size:16px;padding:11px 12px;border:2px solid var(--tinta);background:#FFFDF7;color:var(--tinta);border-radius:2px}
+textarea{min-height:140px;resize:vertical}
+.foot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 20px 16px;border-top:2px dashed var(--linea)}
+.perf{border-top:2px dashed var(--linea);margin:14px -20px}
+
+/* Intro */
+.titulo{background:var(--tinta);color:var(--carton);padding:30px 20px 18px;position:relative;overflow:hidden}
+.titulo h1{color:#fff;padding-right:84px}
+.titulo .sub{font-family:var(--cond);font-weight:700;font-size:20px;color:var(--amarillo);margin-top:4px}
+.titulo .mag{position:absolute;right:16px;top:20px;font-family:var(--cond);font-weight:800;font-size:58px;color:var(--rojo);line-height:1;transform:rotate(-6deg)}
+.tres{display:flex;gap:6px;margin:12px 0}
+.tres span{flex:1;padding:6px 8px;font-family:var(--cond);font-weight:700;font-size:15px;color:#fff;line-height:1.1}
+.tres .R{background:var(--rojo)}.tres .A{background:var(--amarillo);color:var(--tinta)}.tres .V{background:var(--verde)}
+.how{list-style:none;padding:0;margin:8px 0 12px;font-size:15px}
+.how li{padding:4px 0 4px 18px;position:relative}
+.how li::before{content:"";position:absolute;left:0;top:11px;width:8px;height:8px;background:var(--naranja)}
+.link{background:none;border:none;color:var(--gris);text-decoration:underline;font-size:14px;padding:6px}
+
+/* Diálogo */
+#dlg{align-items:flex-end}
+.dh{display:flex;gap:12px;align-items:center}
+.dh .who{flex:1;min-width:0}
+.dh .who small{display:block;color:var(--gris);font-size:14px}
+.est{width:110px}
+.est small{font-size:12px;color:var(--gris);display:block}
+.est .bar{height:9px;background:#D8CCB0;margin-top:3px}
+.est .bar i{display:block;height:100%}
+.pasos{display:flex;gap:3px;margin:12px 0 4px}
+.pasos span{flex:1;height:26px;background:var(--carton2);color:var(--gris);font-family:var(--cond);font-weight:700;font-size:13px;display:grid;place-items:center;text-align:center;line-height:1}
+.pasos span.on{background:var(--tinta);color:#fff}
+.pasos span.p3{background:var(--verde);color:#fff}.pasos span.p2{background:#7FA63A;color:#fff}.pasos span.p1{background:var(--amarillo);color:var(--tinta)}.pasos span.p0{background:var(--rojo);color:#fff}
+.etq{font-family:var(--cond);font-weight:700;color:var(--naranja);font-size:16px;letter-spacing:.4px;margin:8px 0 2px}
+.sit{background:#FFFDF7;border:2px solid var(--tinta);padding:10px 12px;line-height:1.5}
+.opts{display:grid;gap:8px;margin:12px 0}
+.opt{text-align:left;background:#FFFDF7;border:2px solid var(--linea);padding:11px 12px;font-size:15.5px;line-height:1.4;color:var(--tinta);border-radius:2px}
+.opt:hover:not(:disabled){border-color:var(--tinta)}
+.opt.p3{border-color:var(--verde);background:#E3F1E4}.opt.p1{border-color:var(--amarillo);background:#FBF0CC}.opt.p0{border-color:var(--rojo);background:#F8DADD}
+.opt.tri{font-family:var(--cond);font-weight:700;font-size:19px;color:#fff;border:none;padding:12px 14px}
+.opt.tri.R{background:var(--rojo)}.opt.tri.A{background:var(--amarillo);color:var(--tinta)}.opt.tri.V{background:var(--verde)}
+.opt.tri.sel{outline:4px solid var(--tinta);outline-offset:2px}
+.opt.tri:disabled:not(.sel){opacity:.35}
+.fb{padding:10px 12px;margin:6px 0 10px;font-size:15px;line-height:1.45;border-left:6px solid var(--pend);background:#FFFDF7}
+.fb.p3{border-color:var(--verde)}.fb.p2{border-color:#7FA63A}.fb.p1{border-color:var(--amarillo)}.fb.p0{border-color:var(--rojo)}
+.fb b{display:block;font-family:var(--cond);font-size:18px}
+.sen{display:grid;gap:6px;margin:10px 0}
+.sr{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#FFFDF7;border:2px solid var(--linea);padding:8px 10px;font-size:15px}
+.sr.ok{border-color:var(--verde)}.sr.bad{border-color:var(--rojo)}
+.sr small{color:var(--rojo)}
+.tg{display:flex;gap:4px;flex:none}
+.tg button{font-family:var(--cond);font-weight:700;font-size:15px;border:2px solid var(--tinta);background:#fff;color:var(--tinta);padding:5px 9px}
+.tg button.on{background:var(--tinta);color:#fff}
+.mine{background:#FFFDF7;border:2px dashed var(--linea);padding:10px 12px;margin:8px 0;line-height:1.5;white-space:pre-wrap}
+.mine small{display:block;color:var(--gris);font-size:12px}
+.crit{list-style:none;padding:0;margin:6px 0}
+.crit li{padding:3px 0 3px 22px;position:relative;font-size:14.5px}
+.crit li::before{position:absolute;left:2px;top:2px;font-weight:700}
+.crit li.si::before{content:"✓";color:var(--verde)}.crit li.no::before{content:"✗";color:var(--pend)}.crit li.no{color:var(--gris)}
+.crit li.err::before{content:"−";color:var(--rojo)}.crit li.err{color:var(--rojo)}
+details.exp summary{cursor:pointer;font-weight:700;margin:4px 0}
+details.exp p{background:#FFFDF7;border-left:4px solid var(--tinta);padding:8px 10px}
+/* Minijuegos */
+.mini{display:flex;flex-direction:column;align-items:center;gap:12px;padding:12px 0}
+.circ{width:200px;height:200px;border-radius:50%;border:3px dashed var(--tinta);display:grid;place-items:center;position:relative}
+.circ i{position:absolute;border-radius:50%;background:rgba(46,147,60,.35);border:3px solid var(--verde);transition:none}
+.circ span{font-family:var(--cond);font-weight:800;font-size:26px;z-index:2}
+.hold{font-family:var(--cond);font-weight:800;font-size:22px;width:100%;max-width:340px;padding:18px;border:3px solid var(--tinta);background:var(--naranja);color:#fff;user-select:none;-webkit-user-select:none;touch-action:none;border-radius:3px}
+.hold.on{background:var(--tinta)}
+.pbar{width:100%;max-width:340px;height:16px;background:#D8CCB0;border:2px solid var(--tinta)}
+.pbar i{display:block;height:100%;background:var(--verde);width:0}
+.crono{font-family:var(--cond);font-weight:800;font-size:34px;color:var(--rojo)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{padding:7px 6px;border-bottom:1px solid var(--linea);text-align:left;vertical-align:top}
+th{font-family:var(--cond);font-size:15px;color:var(--gris)}
+.tw{overflow-x:auto}
+.tcard{border:2px solid var(--tinta);background:#FFFDF7;padding:12px;margin:12px 0}
+.tcard select{font:inherit;font-size:16px;padding:4px 8px;border:2px solid var(--tinta)}
+.totbar{position:sticky;bottom:0;background:var(--carton);border-top:2px solid var(--tinta);padding:10px 0 2px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+/* Réplica */
+#rep{z-index:30;background:rgba(150,30,30,.55)}
+#rep .tag{max-width:480px}
+#rep .banda{background:var(--rojo);height:54px;font-size:20px}
+/* Pausa de estudio con el estilo de las diapositivas de clase */
+#est,#triv{z-index:32;background:rgba(31,35,40,.7)}
+.slide{position:relative;background:#F2F2F2;width:100%;max-width:720px;max-height:100%;overflow:auto;border:3px solid #FFC20E;padding:22px 22px 18px}
+.slide .ut{position:absolute;right:0;top:16px;background:#1F2328;color:#fff;font-size:13px;padding:7px 14px}
+.slide .marca{font-family:var(--cond);font-weight:800;font-size:15px;color:#1F2328;display:flex;align-items:center;gap:6px}
+.slide .marca::before{content:"";width:14px;height:14px;border-radius:50%;background:#FF6B1A}
+.slide h2{font-size:clamp(28px,6vw,42px);margin:18px 0 6px;color:#1F2328}
+.slide .barra{height:12px;background:#FF6B1A;margin:0 -22px 14px 40%}
+.slide .it{border:2px solid #1F2328;background:#fff;padding:9px 12px;margin:8px 0;font-size:15px;line-height:1.45}
+.slide .it b{display:block;font-family:var(--cond);font-size:18px}
+.slide .it b::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:#FF6B1A;margin-right:7px;vertical-align:2px}
+.slide .crono{font-size:28px}
+.slide .pie{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap}
+/* Demostración al docente */
+.demo{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center}
+.demo .circ{width:150px;height:150px}
+.chk{display:grid;gap:6px;margin:8px 0}
+.chk label{display:flex;gap:8px;align-items:flex-start;background:#FFFDF7;border:2px solid var(--linea);padding:7px 9px;font-size:14.5px}
+.docbox{border:2px dashed var(--tinta);padding:12px;margin-top:10px;background:#FFFDF7}
+.docbox h3{font-size:19px}
+.seqb{display:grid;gap:6px;margin:10px 0}
+.seqb button{display:flex;align-items:center;gap:10px;text-align:left;background:#FFFDF7;border:2px solid var(--linea);padding:10px 12px;font-size:15.5px;color:var(--tinta)}
+.seqb button .n{width:28px;height:28px;flex:none;border:2px dashed var(--linea);display:grid;place-items:center;font-family:var(--cond);font-weight:800}
+.seqb button.on .n{background:var(--tinta);color:#fff;border:none}
+.seqb button.ok{border-color:var(--verde)}.seqb button.bad{border-color:var(--rojo)}
+.tap{font-size:26px;padding:24px}
+@media (max-width:560px){.demo{grid-template-columns:1fr;justify-items:center}}
+.firma{font-family:var(--cond);font-weight:700;font-size:14px;letter-spacing:.6px;color:var(--gris);text-align:right;margin:14px 0 0}
+#firmaHud{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 4px);z-index:4;font-family:var(--cond);font-weight:700;font-size:13px;letter-spacing:.6px;color:#fff;background:rgba(31,35,40,.55);padding:2px 10px;pointer-events:none}
+.titulo .autor{font-family:var(--cond);font-weight:700;font-size:16px;color:#F1E9D6;margin-top:10px;letter-spacing:.6px}
+.vt.E{border-left-color:#2F6FB0}.vt .tpap{font-family:var(--cond);font-size:13px;color:#2F6FB0}
+.banda.E{background:#2F6FB0;color:#fff}
+.say{font-style:italic;color:#2F6FB0;font-size:16px;margin:8px 0 6px;font-weight:700}
+.check{list-style:none;padding:0;margin:8px 0 12px}
+.check li{padding:4px 0 4px 26px;position:relative;font-size:14.5px}
+.check li::before{content:"";position:absolute;left:2px;top:7px;width:13px;height:13px;border:2px solid var(--tinta)}
+.rec{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#FFFDF7;border:2px solid var(--tinta);padding:12px}
+.recbtn{width:68px;height:68px;border-radius:50%;border:3px solid var(--tinta);background:var(--rojo);color:#fff;font-family:var(--cond);font-weight:800;font-size:15px;flex:none}
+.recbtn.on{animation:pulso 1.2s infinite}
+@keyframes pulso{0%{box-shadow:0 0 0 0 rgba(215,38,61,.55)}100%{box-shadow:0 0 0 16px rgba(215,38,61,0)}}
+.rec .lvl{flex:1;min-width:140px}.rec .bar{height:10px;background:#D8CCB0;margin-top:6px}.rec .bar i{display:block;height:100%;width:0;background:#2F6FB0}
+.rec .time{font-family:var(--cond);font-weight:800;font-size:22px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.oral{display:grid;gap:5px;margin-top:8px}
+.oral label{display:flex;gap:8px;align-items:flex-start;background:#fff;border:2px solid var(--linea);padding:6px 9px;font-size:14.5px}
+.tabs button{font-family:var(--cond);font-weight:800;font-size:17px;border:2px solid var(--tinta);background:#fff;color:var(--tinta);padding:7px 12px}
+.tabs button.on{background:#2F6FB0;color:#fff;border-color:#2F6FB0}
+#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 70px);transform:translateX(-50%) translateY(-16px);opacity:0;background:var(--tinta);color:#fff;padding:9px 14px;font-size:15px;z-index:40;transition:all .3s;max-width:92vw;text-align:center;pointer-events:none;border-left:5px solid var(--naranja)}
+#toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+#err{position:fixed;left:10px;right:10px;bottom:10px;z-index:50;background:#F8DADD;color:var(--rojo);padding:12px;font-size:15px}
+@media (max-width:560px){
+  .pad{padding:16px 14px 14px}.foot{padding:10px 14px 14px}.perf{margin:14px -14px}
+  #dlg{padding:0}#dlg .tag{max-height:90vh;box-shadow:none}
+  .sr{flex-direction:column;align-items:stretch}.tg button{flex:1}
+  .vt .nm{display:inline-block;max-width:52px;overflow:hidden;white-space:nowrap;vertical-align:bottom}
+  .vt{font-size:13px;padding:3px 6px 3px 5px}.vt .mb{width:26px}
+  .hb{font-size:14px;padding:6px 9px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Plaza del mercado en 3D"></canvas>
+<div id="shake"></div>
+<div id="hud" hidden>
+  <div id="hudL"><div id="reloj">T+ 00:00</div><div id="vics"></div></div>
+  <div id="hudR"><button class="hb" id="bEdades">Por edades</button><button class="hb" id="bGuia">Guía</button><button class="hb go" id="bFin" hidden>Resultados</button></div>
+</div>
+<div id="radio"></div>
+<div id="hint" hidden></div>
+<div id="firmaHud">by Bryan Palma · UPS</div>
+<button id="talk" hidden></button>
+<div id="joy" hidden><div id="knob"></div></div>
+
+<div class="ov" id="intro">
+  <div class="tag">
+    <div class="titulo"><div class="mag">7,2</div><h1>Sismo en el mercado</h1><div class="sub">Brigada PSI 3D · Triage y PAP por grupos de edad</div><div class="autor">by Bryan Palma · UPS</div></div>
+    <div class="pad">
+      <p>Martes, 10:20 a. m. Un sismo de magnitud 7,2 sacude la plaza del mercado. Hay polvo, escombros, un cable eléctrico caído y gente que llora y corre. La radio irá reportando víctimas y vendrán réplicas. En el puesto de atención esperan niños, adolescentes, adultos y adultos mayores que necesitan Primeros Auxilios Psicológicos adaptados a su edad. Tú eres la brigada.</p>
+      <div class="tres"><span class="R">Rojo · emergencia médica</span><span class="A">Amarillo · primeros auxilios y PAP</span><span class="V">Verde · solo PAP</span></div>
+      <ul class="how">
+        <li>Muévete con W A S D o las flechas, o con el joystick en el celular. Arrastra la pantalla para girar la cámara.</li>
+        <li>Escucha la radio: las víctimas aparecen con el tiempo y su estado empeora.</li>
+        <li>En cada réplica tienes 4 segundos para elegir cómo protegerte.</li>
+        <li>Pueden aparecer saqueos, aglomeraciones, pausas de estudio y trivias sorpresa sobre la clase. Todo se califica.</li>
+        <li>En los ejercicios de respiración tendrás que demostrarle a tu docente, en persona, cómo lo harías.</li>
+        <li>No te acerques al cable caído.</li>
+        <li>En el puesto de atención (al sur) aplica los cinco componentes de Slaikeu según la edad de cada persona y graba tu intervención en voz. Repasa el botón «PAP por edades».</li>
+        <li>Con cada víctima: asegura la escena, clasifica las señales, actúa, pon la etiqueta de triage y justifica por escrito.</li>
+      </ul>
+      <label for="nombre" class="muted">Tu nombre completo</label>
+      <input type="text" id="nombre" autocomplete="name" placeholder="Ej.: Kevin Ignacio Albán">
+      <label for="grupo" class="muted" style="display:block;margin-top:8px">Curso o grupo</label>
+      <input type="text" id="grupo" placeholder="Ej.: Psicología de Emergencias · Grupo 1">
+      <div class="row" style="margin-top:12px;justify-content:space-between">
+        <button class="btn nar" id="bEntrar">Entrar a la plaza</button>
+        <button class="link" id="bDocente1">Panel docente</button>
+      </div>
+      <p class="muted" id="resumeMsg" hidden></p>
+    </div>
+  </div>
+</div>
+
+<div class="ov" id="dlg" hidden><div class="tag" id="dlgBox"></div></div>
+<div class="ov" id="guia" hidden><div class="tag"><div class="banda"><span>GUÍA DE CAMPO</span></div><div class="pad" id="guiaBox"></div></div></div>
+<div class="ov" id="end" hidden><div class="tag"><div class="banda" style="background:var(--tinta)"><span>INFORME DE LA BRIGADA</span></div><div class="pad" id="endBox"></div></div></div>
+<div class="ov" id="teacher" hidden><div class="tag" style="max-width:920px"><div class="banda" style="background:var(--tinta)"><span>PANEL DOCENTE</span></div><div class="pad" id="tBox"></div></div></div>
+<div class="ov" id="rep" hidden><div class="tag"><div class="banda"><span>¡RÉPLICA!</span><span id="repT">4</span></div><div class="pad" id="repBox"></div></div></div>
+<div class="ov" id="est" hidden><div class="slide" id="estBox"></div></div>
+<div class="ov" id="triv" hidden><div class="tag"><div class="banda" style="background:#FF6B1A"><span>¡TRIVIA SORPRESA!</span><span id="trivT">15</span></div><div class="pad" id="trivBox"></div></div></div>
+<div class="ov" id="manual" hidden><div class="tag" style="max-width:780px"><div class="banda" style="background:#2F6FB0"><span>PAP POR GRUPOS DE EDAD · U2 T2</span></div><div class="pad" id="manBox"></div></div></div>
+<div id="toast" role="status"></div>
+<div id="err" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+"use strict";
+/* ============ CONFIGURACIÓN ============ */
+/* Base de datos de juegos UPS (Firebase Realtime Database, proyecto juegos-ups) */
+var FB={apiKey:"AIzaSyAgo9Tu7c_RSFDnsL7MXVYsB5WSuzrbJxo",db:"https://juegos-ups-default-rtdb.firebaseio.com",app:"brigada-psi"};
+var TEACHER_EMAIL="bpalma@ups.edu.ec";
+var DOCENTE_PASS="palma2025";
+var LS_KEY="brigada_psi_total_v1";
+var MAX_SEG=90;
+var MIN_PALABRAS=20;
+var REPLICAS_VENT=[[55,85],[150,185],[255,290]];
+var REPLICAS=REPLICAS_VENT;
+var ETAPAS=["Escena","Señales","Acción","Triage","Escrito"];
+var TRIAGE=[
+  {id:"R",t:"Rojo · emergencia médica: paramédicos y acompañar"},
+  {id:"A",t:"Amarillo · primeros auxilios básicos y luego PAP"},
+  {id:"V",t:"Verde · solo PAP, sin lesiones que atender"}
+];
+var COLOR_TRI={R:"#D7263D",A:"#F2B705",V:"#2E933C"};
+var REP_OPS=[
+  {t:"Agacharme, cubrirme la cabeza y sujetarme, lejos de fachadas",ok:true},
+  {t:"Correr a refugiarme dentro del edificio más cercano",ok:false},
+  {t:"Quedarme de pie junto al poste para no caerme",ok:false}
+];
+
+/* ============ VÍCTIMAS ============ */
+var PERSONAS=[
+{
+  id:"daniel",grupo:"Niñez",nombre:"Daniel",edad:9,color:"#7FC8F8",ini:"D",aparece:0,decae:0.16,pos:[3.2,-1.6],
+  radio:"Un niño solo y llorando junto a la fuente, con un perro.",
+  grito:["¡Mamáaa!","*llanto*","¡Rocky, no!"],
+  situacion:"Daniel está solo junto a la fuente rota, llorando y llamando a su mamá. Rocky, su perro, tira de la correa y ladra a cualquiera que se acerca. Daniel cuenta que su mamá estaba comprando dentro del mercado.",
+  escena:{preg:"Rocky ladra y tira de la correa hacia ti. ¿Cómo te acercas?",ops:[
+    {t:"Te detienes a distancia, te agachas de lado y le hablas primero a Daniel en voz baja.",q:3,f:"Bajas la amenaza para el perro y para el niño. Cuando Daniel se calma, Rocky también."},
+    {t:"Le quitas la correa a Daniel para controlar tú al perro y que deje de ladrar de una vez.",q:0,f:"Le quitas al niño lo que más lo calma, y tú quedas expuesto a una mordida."},
+    {t:"Esperas a que pase algún vecino que conozca al perro antes de acercarte al niño.",q:1,f:"Es prudente, pero Daniel está solo; puedes acercarte de forma segura sin esperar."},
+    {t:"Le pides en voz alta a Daniel que haga callar al perro para que puedas ayudarlo.",q:0,f:"Le cargas una tarea imposible a un niño en crisis y subes el nivel de tensión."}
+  ]},
+  senales:[{t:"Llora llamando a su mamá",c:"P"},{t:"Se aferra a la correa de Rocky",c:"P"},{t:"Camina y corre sin cojear",c:"F"},{t:"Pregunta si su mamá se murió",c:"P"},{t:"Respira bien y no tiene heridas",c:"F"},{t:"Se sobresalta con cada ruido",c:"P"}],
+  accion:{tipo:"demo",titulo:"Respiración del globo (demostración al docente)",texto:"Acércate a tu docente y muéstrale cómo le enseñarías a Daniel la respiración diafragmática adaptada a un niño: su mano en la barriguita, «inflar el globo» por la nariz y «desinflarlo» despacio por la boca. Haz al menos 3 ciclos siguiendo el círculo.",
+    checks:["Usa lenguaje de niño (globo, barriguita)","La mano en el abdomen se eleva al inhalar, no el pecho","Exhala despacio y más largo que la inhalación","Ritmo pausado durante al menos 3 ciclos"]},
+  tri:"V",triPts:{V:3,A:1,R:0},
+  triFb:{V:"Correcto: no tiene lesiones. Necesita seguridad, regulación y que lo reúnan con su mamá.",A:"No hay lesiones que atender; revisarlo físicamente sin motivo puede asustarlo más.",R:"Es un sobretriage: ocuparías a los paramédicos con un niño ileso."},
+  abierta:{preg:"Justifica tu etiqueta y escribe qué le dices a Daniel cuando pregunta si su mamá se murió.",
+    crit:[
+      {d:"Se ubica a su altura y le habla con calma",kw:["agach","altura","a su nivel","despacio","calma","suave","me siento"]},
+      {d:"Es honesto: no promete lo que no sabe",kw:["no se","no lo se","vamos a buscar","voy a preguntar","averiguar","no te puedo prometer","todavia no sabemos","la estan buscando","no sabemos"]},
+      {d:"Lo protege y activa la reunificación sin separarlo de Rocky",kw:["punto de encuentro","reunific","registr","no te voy a dejar","no te dejo","me quedo","rocky","contigo","conmigo"]}
+    ],
+    err:[{kw:["seguro esta bien","tu mama esta bien","no llores","se valiente","los hombres no lloran","no pasa nada"],d:"Promete algo que no sabe o invalida su emoción"}],
+    experta:"Verde: no tiene lesiones y respira bien; necesita PAP. Me agacho a su altura junto a Rocky: «Daniel, todavía no sé dónde está tu mamá, pero ya pedí que la busquen. Mientras tanto, Rocky y tú se quedan conmigo; no te voy a dejar solo». Lo registro en el punto de encuentro."}
+},
+{
+  id:"andres",grupo:"Adultez joven",nombre:"Andrés",edad:22,color:"#C9A7F5",ini:"A",aparece:0,decae:0.28,pos:[-12,-16.2],
+  radio:"Un joven que grita al pie del edificio de oficinas, lado norte.",
+  grito:["¡Me estoy muriendo!","¡No puedo respirar!","¡Mi pie!"],
+  situacion:"Andrés bajó corriendo las escaleras del edificio de oficinas y se torció el tobillo, que está hinchado. Respira muy rápido, siente hormigueo en las manos y grita que se va a morir. Cuenta que ya tuvo ataques de pánico antes. Está sentado justo debajo de un balcón agrietado.",
+  escena:{preg:"Andrés está sentado bajo un balcón agrietado. ¿Qué haces primero?",ops:[
+    {t:"Lo alejas hasta la plaza abierta, apoyado en tu hombro, y luego lo atiendes.",q:3,f:"Primero lo sacas de debajo de una estructura que puede caer con la siguiente réplica. El tobillo se atiende en un lugar seguro."},
+    {t:"Lo atiendes ahí mismo, sin moverlo, para no lastimarle más el tobillo hasta que llegue un paramédico.",q:1,f:"Cuidar el tobillo es correcto, pero el balcón agrietado es un riesgo mayor que moverlo con apoyo."},
+    {t:"Subes un momento al edificio a buscar la mochila con sus medicamentos antes de atenderlo.",q:0,f:"Entrar a un edificio dañado tras un sismo te convierte en otra víctima."},
+    {t:"Le pides que se arrastre él solo hasta la plaza mientras tú vigilas el balcón desde lejos.",q:1,f:"La idea de alejarlo es buena, pero sin tu apoyo puede lastimarse más y se siente abandonado."}
+  ]},
+  senales:[{t:"Tobillo hinchado que no puede apoyar",c:"F"},{t:"Raspón en la palma por la caída",c:"F"},{t:"Grita que se va a morir",c:"P"},{t:"Cuenta que ya tuvo ataques de pánico",c:"P"},{t:"Mira una y otra vez hacia el edificio",c:"P"},{t:"Pide que no lo dejen solo",c:"P"}],
+  accion:{tipo:"demo",titulo:"Respiración diafragmática (demostración al docente)",texto:"Acércate a tu docente y demuéstrale cómo guiarías a Andrés en la respiración diafragmática: una mano en el pecho y otra en el abdomen, inhalar por la nariz unos 4 segundos inflando el abdomen y exhalar por la boca unos 6 segundos. Haz al menos 3 ciclos y dale las instrucciones en voz alta.",
+    checks:["Inhala por la nariz inflando el abdomen, no el pecho","Exhala por la boca, más largo que la inhalación","Ritmo lento y regular (aprox. 4 y 6 segundos)","Da las instrucciones con voz calmada y clara"]},
+  tri:"A",triPts:{A:3,R:1,V:0},
+  triFb:{A:"Correcto: el tobillo requiere primeros auxilios básicos (inmovilizar, elevar, frío) y la crisis de pánico, PAP.",R:"Un esguince sin otros signos de alarma no es una emergencia vital. Si apareciera dolor de pecho o desmayo, cambiaría la etiqueta.",V:"El tobillo hinchado necesita atención física; no lo dejes sin inmovilizar."},
+  abierta:{preg:"Justifica tu etiqueta y escribe qué haces con el tobillo y qué le dices cuando grita que se va a morir.",
+    crit:[
+      {d:"Atiende el tobillo (inmovilizar, elevar, frío, no apoyar)",kw:["inmovil","no apoy","elev","hielo","frio","compres","venda","tobillo","no camine"]},
+      {d:"Le explica lo que le pasa sin minimizarlo",kw:["panico","ansiedad","respiras rapido","respiracion rapida","va a pasar","no es peligroso","el hormigueo","tu cuerpo","se siente horrible","es por"]},
+      {d:"Guía su respiración con exhalación larga",kw:["exhal","soltar el aire","suelta el aire","despacio","lento","conmigo","respira"]}
+    ],
+    err:[{kw:["bolsa","exageras","no es nada","calmate","deja el drama","no te pasa nada"],d:"Minimiza o usa una medida desaconsejada"}],
+    experta:"Amarillo: el tobillo necesita primeros auxilios y la crisis, PAP. Lo llevo a la plaza, le inmovilizo y elevo el pie con frío local. Le digo: «Andrés, sé que sientes que te mueres, y es horrible. Es tu cuerpo reaccionando al susto, va a pasar. Suelta el aire conmigo, despacio, más largo… otra vez»."}
+},
+{
+  id:"rosa",grupo:"Adultez",nombre:"Rosa",edad:48,color:"#F5B38A",ini:"R",aparece:22,decae:0.6,pos:[17.2,3.6],
+  radio:"Una vendedora herida en la cabeza en los puestos de frutas, lado este.",
+  grito:["¿Qué pasó?","¡Mi plata!","¿Qué pasó?"],
+  situacion:"Rosa, vendedora del mercado, recibió el golpe de un estante en la cabeza. Le sangra mucho el cuero cabelludo, vomitó dos veces, repite las mismas preguntas y no recuerda el sismo. Llora porque perdió el dinero de la venta. A su lado hay un poste inclinado.",
+  escena:{preg:"Rosa está bajo el toldo de su puesto, junto a un poste inclinado. ¿Qué haces?",ops:[
+    {t:"Compruebas si el poste puede caer; si no es seguro, la apartas con cuidado, sin girarle el cuello.",q:3,f:"Evalúas el riesgo antes de decidir y, si hay que moverla, proteges el cuello porque el golpe fue en la cabeza."},
+    {t:"La ayudas a ponerse de pie de inmediato y a caminar rápido hasta la plaza, lejos del poste inclinado.",q:0,f:"Con un golpe en la cabeza puede desmayarse o tener una lesión de cuello: no se la pone de pie de golpe."},
+    {t:"Te quedas con ella debajo del toldo para no moverla, aunque el poste siga inclinado justo a su lado.",q:1,f:"No moverla es buena intención, pero ignoras un riesgo estructural que puede caer en la próxima réplica."},
+    {t:"Le pides que no se mueva y vas a buscar a los paramédicos a otra calle, dejándola sola unos minutos.",q:1,f:"Necesita ayuda médica, pero con signos de traumatismo craneal no se la deja sola: pide ayuda por radio."}
+  ]},
+  senales:[{t:"Herida en el cuero cabelludo que sangra mucho",c:"F"},{t:"Vomitó dos veces",c:"F"},{t:"Repite las mismas preguntas",c:"F"},{t:"Llora por el dinero perdido",c:"P"},{t:"Dice que es un castigo",c:"P"},{t:"Cierra los ojos si no le hablas",c:"F"}],
+  accion:{tipo:"presion",titulo:"Presión directa",texto:"Mantén pulsado el botón durante 6 segundos seguidos para hacer presión con una gasa sobre la herida. Si sueltas, la presión se pierde y vuelves a empezar."},
+  tri:"R",triPts:{R:3,A:1,V:0},
+  triFb:{R:"Correcto: vómitos, preguntas repetidas y somnolencia tras un golpe en la cabeza son signos de alarma de traumatismo craneoencefálico.",A:"La herida se controla con presión, pero los vómitos, la amnesia y la somnolencia indican una posible lesión cerebral: es una emergencia médica.",V:"Hay signos físicos graves; atender solo lo emocional pone en riesgo su vida."},
+  abierta:{preg:"Justifica tu etiqueta y escribe qué haces mientras llegan los paramédicos.",
+    crit:[
+      {d:"Reconoce los signos de alarma del golpe en la cabeza",kw:["golpe","cabeza","vomit","repite","confus","somnol","traumatismo","craneo","memoria","no recuerda","se duerme"]},
+      {d:"Controla el sangrado con presión directa",kw:["presion","presiono","gasa","pano","tela limpia","venda","sangr","herida"]},
+      {d:"No le mueve el cuello, vigila su consciencia y activa a los paramédicos",kw:["cuello","no la muevo","inmovil","paramedic","ambulancia","consciencia","despierta","vigil","radio"]}
+    ],
+    err:[{kw:["la levanto","que camine","que duerma","dejo que duerma","le doy agua","le doy de comer"],d:"Medida riesgosa ante un golpe en la cabeza"}],
+    experta:"Rojo: tras el golpe, vomitó, repite preguntas y se adormece: son signos de alarma de traumatismo craneal. Pido paramédicos por radio, hago presión directa con una gasa y no le muevo el cuello. La mantengo despierta hablándole: «Rosa, soy de la brigada, se golpeó la cabeza en el sismo. Quédese conmigo; el dinero lo buscamos después»."}
+},
+{
+  id:"carmen",grupo:"Adultez mayor",nombre:"Doña Carmen",edad:71,color:"#B8D4A8",ini:"C",aparece:55,decae:0.42,pos:[-17.4,5.4],
+  radio:"Una señora mayor pálida y confundida en la vereda oeste, cerca de un cable caído.",
+  grito:["¡Pelusa!","Me siento mal…","No quiero ser carga"],
+  situacion:"Doña Carmen está sentada en la vereda, pálida, sudorosa y temblorosa. Dice que es diabética, que se puso la insulina en la mañana y que el sismo no la dejó desayunar. Habla lento y está algo confundida, pero contesta y puede tragar. Su gata Pelusa está asustada junto a un cable eléctrico caído que echa chispas.",
+  escena:{preg:"Pelusa está junto al cable caído que chispea, a dos metros de doña Carmen. ¿Qué haces?",ops:[
+    {t:"Tomas a la gata rápido para alejarla del cable antes de que se electrocute ahí mismo.",q:0,f:"El suelo alrededor de un cable caído puede estar electrificado: arriesgas tu vida."},
+    {t:"No te acercas al cable, pides que corten la luz y alejas a doña Carmen por el lado opuesto.",q:3,f:"Te mantienes lejos del peligro eléctrico, activas a quien puede resolverlo y proteges a la víctima."},
+    {t:"Apartas el cable con un palo seco que encontraste en el piso antes de atender a doña Carmen.",q:1,f:"Un palo «seco» no garantiza aislamiento, y el cable puede saltar. Eso lo hace la empresa eléctrica."},
+    {t:"Atiendes a doña Carmen donde está, sin moverla, mientras vigilas que el cable no se acerque.",q:1,f:"Vigilar no basta: estás a dos metros de un cable con corriente. Hay que alejarse."}
+  ]},
+  senales:[{t:"Sudor frío y temblor",c:"F"},{t:"Se puso insulina y no comió",c:"F"},{t:"Habla lento y está algo confundida",c:"F"},{t:"Llora por su gata",c:"P"},{t:"Dice «no quiero ser una carga»",c:"P"},{t:"Está pálida",c:"F"}],
+  accion:{tipo:"elige",titulo:"Contra reloj",preg:"Doña Carmen está consciente y puede tragar. ¿Qué le das?",seg:10,ops:[
+    {t:"Un vaso de jugo o de agua con azúcar",q:3,f:"Con sospecha de hipoglucemia en una persona consciente que puede tragar, el azúcar de absorción rápida es el primer auxilio."},
+    {t:"Un vaso de agua sola",q:1,f:"La hidratación no corrige el azúcar bajo en la sangre."},
+    {t:"Otra dosis de su insulina para estabilizarla",q:0,f:"La insulina bajaría aún más el azúcar: puede ser fatal."},
+    {t:"Un café sin azúcar",q:0,f:"No aporta glucosa y puede empeorar el temblor."}
+  ]},
+  tri:"A",triPts:{A:3,R:1,V:0},
+  triFb:{A:"Correcto: consciente y capaz de tragar, la hipoglucemia se trata con azúcar (primeros auxilios básicos) y se reevalúa. Si pierde la consciencia, pasa a rojo.",R:"Mientras esté consciente y pueda tragar, se trata en el lugar. Pasaría a rojo si se desmaya o no mejora.",V:"Los signos físicos (sudor frío, confusión, insulina sin comer) necesitan atención inmediata."},
+  abierta:{preg:"Justifica tu etiqueta y escribe qué haces y qué le dices a doña Carmen.",
+    crit:[
+      {d:"Reconoce la hipoglucemia y le da azúcar",kw:["azucar","jugo","glucosa","dulce","hipogluc","caramelo","gaseosa"]},
+      {d:"Reevalúa y sabe cuándo pasa a emergencia",kw:["vigil","si empeora","si pierde","si se desmaya","paramedic","15 minutos","quince minutos","reevalu","no mejora"]},
+      {d:"Trato digno y atiende su preocupación por Pelusa",kw:["pelusa","gata","usted","dona carmen","no es una carga","no es carga","acompan","me quedo"]}
+    ],
+    err:[{kw:["mas insulina","otra dosis","le pongo insulina","le doy insulina","le inyecto","abuelita","mijita","viejita"],d:"Medida peligrosa o trato infantilizante"}],
+    experta:"Amarillo: es diabética, se puso insulina sin comer y tiene sudor frío, temblor y confusión, pero está consciente y traga. Le doy jugo con azúcar y la reevalúo en quince minutos; si se desmaya o no mejora, pido paramédicos. Le digo: «Doña Carmen, usted no es una carga. Ya pedí que corten la luz para rescatar a Pelusa»."}
+},
+{
+  id:"luis",grupo:"Adultez",nombre:"Luis",edad:38,color:"#F7D774",ini:"L",aparece:105,decae:0.5,pos:[8,-16.6],
+  radio:"Un hombre quiere volver a entrar al edificio agrietado del norte. ¡Urgente!",
+  grito:["¡Mamá!","¡Suéltenme!","¡Voy a entrar!"],
+  situacion:"Luis intenta volver a entrar al edificio agrietado: su mamá vive en el tercer piso y no contesta el teléfono. Empuja a los vecinos que lo detienen, grita y llora. No tiene lesiones.",
+  escena:{preg:"Luis empuja a un vecino en la puerta del edificio. ¿Cómo te ubicas?",ops:[
+    {t:"Te ubicas a un lado de la puerta, no de frente, y lo llamas por su nombre con firmeza.",q:3,f:"No lo enfrentas físicamente, evitas que se sienta acorralado y abres el canal de comunicación."},
+    {t:"Lo sujetas por la espalda junto con otro vecino y lo apartan de la puerta a la fuerza.",q:0,f:"La contención física aumenta la agresividad y el riesgo de que alguien salga lastimado."},
+    {t:"Te alejas porque está agresivo y esperas a que llegue la policía para que intervenga ella.",q:1,f:"Cuidar tu seguridad es válido, pero si te alejas puede entrar al edificio antes de que llegue alguien."},
+    {t:"Te paras de frente a la puerta para bloquearle el paso y le pides que se calme ya mismo.",q:1,f:"Bloquearlo de frente es confrontacional, y pedirle «cálmate» no suele calmar."}
+  ]},
+  senales:[{t:"Llora y grita el nombre de su mamá",c:"P"},{t:"Empuja a quien lo detiene",c:"P"},{t:"Camina sin dificultad y sin heridas",c:"F"},{t:"Dice que no se va sin ella",c:"P"},{t:"Está consciente y orientado",c:"F"},{t:"Revisa el celular sin parar",c:"P"}],
+  accion:{tipo:"anclaje",titulo:"Anclaje 5-4-3-2-1",texto:"Luis ya se alejó de la puerta, pero sigue desbordado. Guíalo en el anclaje sensorial: toca las consignas en el orden correcto. Tienes 25 segundos.",
+    orden:["Nombra 5 cosas que ves","Toca 4 cosas a tu alrededor","Escucha 3 sonidos","Identifica 2 olores","Nota 1 sabor en tu boca"],seg:25},
+  tri:"V",triPts:{V:3,A:1,R:0},
+  triFb:{V:"Correcto: no tiene lesiones. Su riesgo es conductual y emocional: PAP con un límite firme a la conducta peligrosa.",A:"No hay lesiones que atender con primeros auxilios.",R:"No hay compromiso físico; los paramédicos deben ir a quien tiene lesiones graves."},
+  abierta:{preg:"Justifica tu etiqueta y escribe cómo evitas que entre y qué le dices.",
+    crit:[
+      {d:"Prioriza la seguridad y le impide entrar",kw:["no puedes entrar","no entres","peligro","segur","agriet","replica","colapso","no lo dejo"]},
+      {d:"Canaliza la búsqueda con datos concretos para rescate",kw:["rescate","bomberos","nombre","piso","radio","report","datos","informacion"]},
+      {d:"Valida su miedo y lo acompaña",kw:["entiendo","se que","tu mama","miedo","me quedo","acompan","contigo","quieres"]}
+    ],
+    err:[{kw:["calmate","policia","seguro ya salio","seguro esta bien","entra rapido"],d:"Amenaza, minimiza o promete"}],
+    experta:"Verde: no tiene lesiones; necesita PAP con un límite firme. Me pongo a un lado de la puerta: «Luis, sé que tienes miedo por tu mamá. No puedes entrar: el edificio está agrietado y puede haber réplicas. Dime su nombre y el piso, se lo paso ya a rescate. Me quedo contigo mientras la buscan»."}
+}
+];
+PERSONAS.push(
+{
+  id:"marta",grupo:"Adultez",nombre:"Marta",edad:31,color:"#F29E9E",ini:"M",aparece:null,decae:0.75,pos:[12.6,13.2],
+  radio:"¡Aglomeración en el camión de agua, lado sureste! Una mujer cayó y la aplastan.",
+  grito:["¡No puedo respirar!","¡Me aplastan!","¡Ayuda!"],
+  situacion:"Llegó un camión con agua y decenas de personas se amontonaron empujando. Marta cayó al suelo y la gente sigue presionando sobre ella. Respira con mucha dificultad, tiene los labios morados, se queja de dolor en las costillas y grita que se va a morir.",
+  escena:{preg:"La multitud sigue empujando sobre Marta. ¿Qué haces primero?",ops:[
+    {t:"Te subes a un punto visible y, con voz firme, pides que retrocedan dos pasos y abran espacio.",q:3,f:"Una orden clara, desde un lugar visible, reorganiza a la multitud sin generar más pánico."},
+    {t:"Te metes empujando entre la gente para llegar hasta ella lo más rápido que puedas, con los codos.",q:0,f:"Empujar aumenta la presión sobre quien está en el suelo y te pone en riesgo de caer tú también."},
+    {t:"Gritas «¡corran, se cae el edificio!» para que la gente se disperse rápido y quede libre el espacio.",q:0,f:"Una falsa alarma puede provocar una estampida, que es justo lo que asfixia a las personas."},
+    {t:"Esperas en el borde de la multitud a que la gente se calme sola para poder entrar con seguridad.",q:1,f:"Cuidar tu seguridad es correcto, pero cada segundo de compresión empeora su respiración: hay que intervenir desde afuera."}
+  ]},
+  senales:[{t:"Labios morados",c:"F"},{t:"Respira con mucha dificultad",c:"F"},{t:"Dolor en las costillas",c:"F"},{t:"Grita que se va a morir",c:"P"},{t:"Se aferra a tu brazo y no lo suelta",c:"P"},{t:"Llanto y temblor",c:"P"}],
+  accion:{tipo:"despejar",titulo:"¡Abran espacio!",texto:"Toca el botón lo más rápido que puedas para que la multitud retroceda. Si dejas de tocar, la gente vuelve a cerrarse. Tienes 10 segundos."},
+  tri:"R",triPts:{R:3,A:1,V:0},
+  triFb:{R:"Correcto: la compresión, los labios morados y el dolor costal indican riesgo de asfixia y posibles fracturas: es una emergencia médica.",A:"Liberarla es un primer auxilio, pero la cianosis y el dolor costal exigen paramédicos de inmediato.",V:"Tiene signos físicos graves; el pánico no explica los labios morados."},
+  abierta:{preg:"Justifica tu etiqueta y escribe qué haces y qué le dices a Marta en cuanto la liberas.",
+    crit:[
+      {d:"Abre espacio y evita que la multitud la siga comprimiendo",kw:["espacio","retroced","dispers","multitud","aparto","abran","alejar a la gente","la libero","liberar"]},
+      {d:"Facilita su respiración (semisentada, aflojar ropa, aire) y vigila",kw:["semisentada","sentada","aflojar","afloj","aire","respir","posicion","vigil","no la acuesto"]},
+      {d:"Activa paramédicos y la contiene con frases breves",kw:["paramedic","ambulancia","radio","estoy aqui","estoy contigo","no estas sola","me quedo","acompan"]}
+    ],
+    err:[{kw:["la levanto rapido","que camine","calmate","no exageres","boca abajo"],d:"Medida riesgosa o que invalida"}],
+    experta:"Rojo: tras la compresión tiene labios morados, respira con dificultad y le duelen las costillas. Pido que retrocedan y abran espacio, la dejo semisentada, le aflojo la ropa y pido paramédicos por radio. Le digo: «Marta, ya nadie te aplasta. Estoy contigo. Respira despacio, como puedas; la ambulancia viene en camino»."}
+},
+{
+  id:"saqueo",grupo:"Adultez",nombre:"Don Jorge",edad:56,color:"#B9B2A6",ini:"J",aparece:null,decae:0.5,pos:[16.2,-6.4],incidente:true,
+  pasos:["escena","accion","abierta"],
+  radio:"Reportan saqueo en los puestos del mercado. El dueño de un puesto quiere enfrentarlos.",
+  grito:["¡Ladrones!","¡Los voy a parar!","¡Es todo lo que tengo!"],
+  situacion:"Tres personas saquean los puestos del mercado y se llevan cajas de mercadería. Don Jorge, dueño de uno de los puestos, tiene un palo en la mano y grita que va a ir tras ellos. Algunos vecinos graban con el celular.",
+  escena:{preg:"Los saqueadores siguen sacando cajas a pocos metros. ¿Qué haces?",ops:[
+    {t:"No los enfrentas: mantienes distancia, alejas a la gente y los reportas a la policía con su descripción.",q:3,f:"Tu rol es proteger personas, no bienes. Reportar con datos concretos es lo que sí ayuda."},
+    {t:"Corres detrás de ellos para recuperar la mercadería de don Jorge antes de que se la lleven toda del mercado.",q:0,f:"Te expones a una agresión y abandonas a quienes necesitan ayuda."},
+    {t:"Grabas a los saqueadores con tu celular para tener pruebas y subirlo después a las redes sociales.",q:0,f:"En PAP no se fotografía ni se filma. Además, puede provocar una reacción violenta."},
+    {t:"Te quedas cerca de los puestos vigilando que no vuelvan, sin avisar todavía a nadie por radio.",q:1,f:"Vigilar sin reportar deja el problema sin resolver y te mantiene en una zona de riesgo."}
+  ]},
+  accion:{tipo:"elige",titulo:"Diez segundos",preg:"Don Jorge levanta el palo y da un paso hacia los saqueadores. ¿Qué le dices?",seg:10,ops:[
+    {t:"«Don Jorge, su vida vale más que la mercadería. Quédese conmigo; ya avisé a la policía.»",q:3,f:"Validas lo que pierde, pones un límite a la conducta de riesgo y le ofreces una acción concreta."},
+    {t:"«Vaya rápido, que todavía los alcanza si corre por la calle de atrás del mercado.»",q:0,f:"Lo empujas a una situación potencialmente violenta."},
+    {t:"«Cálmese, señor, que esto no es para tanto; la mercadería se recupera fácilmente.»",q:0,f:"Minimizar su pérdida invalida su emoción. Es justo lo que no se debe decir en PAP."},
+    {t:"«Mejor no haga nada y siéntese ahí; yo me encargo de todo lo que pase de ahora en adelante.»",q:1,f:"Lo frenas, pero decides por él y no validas lo que siente."}
+  ]},
+  abierta:{preg:"Escribe cómo contienes a don Jorge después del saqueo (qué le dices y qué haces).",
+    crit:[
+      {d:"Valida su pérdida y su enojo sin minimizar",kw:["entiendo","se que","perdio","perdida","trabajo","esfuerzo","enojo","rabia","impotencia","es injusto","todo lo que tiene"]},
+      {d:"Prioriza la seguridad y desalienta el enfrentamiento",kw:["su vida","segur","peligro","no los enfrente","no vaya","quedese","deje el palo","no se arriesgue"]},
+      {d:"Ofrece una acción concreta (denuncia, registro, apoyo)",kw:["policia","denuncia","report","registr","inventario","ayuda","apoyo","acompan","seguimiento"]}
+    ],
+    err:[{kw:["no es para tanto","se recupera facil","vaya tras ellos","persigalos","se como se siente"],d:"Minimiza, promete o incita al riesgo"}],
+    experta:"«Don Jorge, entiendo su rabia: es su trabajo de años. Pero su vida vale más que la mercadería; no los enfrente. Ya avisé a la policía con su descripción. Venga conmigo, deje el palo aquí, y anotemos lo que se llevaron para la denuncia. Mañana le ayudo a ver qué apoyo hay para comerciantes afectados.»"}
+});
+/* Contenido de la clase U2 T2 para las pausas de estudio y las trivias */
+var ESTUDIOS=[
+  {titulo:"Los cinco componentes de los PAP (Slaikeu)",items:[
+    ["1. Contacto psicológico","Escuchar, mostrar empatía y calmar: la persona debe sentirse comprendida y acompañada."],
+    ["2. Dimensiones del problema","Explorar el pasado inmediato, el presente y el futuro inmediato: qué pasó, qué recursos hay y qué riesgos vienen."],
+    ["3. Posibles soluciones","Revisar qué ha intentado, qué puede hacer ahora y qué ayuda tiene a su alcance."],
+    ["4. Acción concreta","Un paso realista hoy: postura facilitadora si puede actuar sola; directiva si el riesgo es alto."],
+    ["5. Seguimiento","Acordar cómo y cuándo volver a contactar para verificar avances y enlazar con otros servicios."]],
+   preguntas:[
+    {q:"Según Slaikeu, si el riesgo es alto, la acción concreta se hace con una postura…",ops:["Directiva","Facilitadora","Neutral y expectante","Postergada hasta el seguimiento"],ok:0},
+    {q:"Explorar el pasado inmediato, el presente y el futuro inmediato corresponde a…",ops:["Dimensiones del problema","Contacto psicológico","Posibles soluciones disponibles","Seguimiento y enlace"],ok:0}]},
+  {titulo:"Escuchar, contener y anclar al presente",items:[
+    ["Escucha activa","Mirar a la persona, asentir, resumir con sus palabras y tolerar el silencio. No interrumpir ni minimizar («no es para tanto»)."],
+    ["Contención emocional","Validar lo que siente, hablar con voz pausada y mantenerse presente. Ayudar a nombrar la emoción: «veo que tiene mucho miedo»."],
+    ["Grounding o anclaje","Volver al aquí y ahora con los sentidos: 5 cosas que ve, 4 que puede tocar, 3 que oye, 2 que huele y 1 que saborea; sentir los pies en el suelo."]],
+   preguntas:[
+    {q:"En el anclaje 5-4-3-2-1, el número 3 corresponde a cosas que la persona…",ops:["Oye","Puede tocar","Huele","Ve a su alrededor"],ok:0},
+    {q:"¿Cuál es un ejemplo de contención emocional?",ops:["«Veo que tiene mucho miedo»","«No es para tanto, ya pasó»","«Sé exactamente cómo te sientes»","«Todo va a estar bien, ya verás»"],ok:0}]},
+  {titulo:"PAP y terapia breve de urgencia",items:[
+    ["¿Qué es?","Una intervención de segunda instancia: focal, limitada en el tiempo y a cargo de profesionales (Bellak)."],
+    ["¿Cuánto dura?","Suele ir de 1 a 6 sesiones, centradas en el problema que desató la crisis."],
+    ["¿Cuál es la meta?","Resolver la crisis, recuperar el funcionamiento previo y prevenir secuelas."],
+    ["¿Quién la hace?","Los PAP los puede dar cualquier persona entrenada; la psicoterapia breve, solo un profesional de salud mental."],
+    ["La mayoría se recupera","Tras el 11-S, el 65,1 % de los neoyorquinos encuestados mostró resiliencia (Bonanno et al., 2006): los PAP apoyan la recuperación natural y no obligan a contar lo vivido."]],
+   preguntas:[
+    {q:"¿Quién puede aplicar la psicoterapia breve de urgencia?",ops:["Solo un profesional de salud mental","Cualquier persona entrenada en PAP","Cualquier voluntario de la brigada","El primer respondiente que llegue a la escena"],ok:0},
+    {q:"La psicoterapia breve de urgencia suele durar…",ops:["De 1 a 6 sesiones","Siempre una única sesión","Entre 12 y 20 sesiones","Lo que dure la emergencia"],ok:0}]},
+  {titulo:"Adaptar por edades y señales para derivar",items:[
+    ["Niños","Juego, dibujo y palabras simples; mantener rutinas y cercanía con sus cuidadores."],
+    ["Adolescentes","Respetar su autonomía, hablar de igual a igual e incluir a sus pares como apoyo."],
+    ["Adultos","Información clara y práctica; ayudarles a decidir y a recuperar el control."],
+    ["Adultos mayores","Hablar despacio, revisar medicación y necesidades físicas, y apoyarse en su experiencia de vida."],
+    ["Derivar de inmediato","Pensamientos suicidas o de autolesión, psicosis activa, consumo problemático, duelo complicado sin mejora, o sin mejoría funcional tras 72 horas de PAP."]],
+   preguntas:[
+    {q:"Si no hay mejoría funcional después de aplicar PAP, se deriva a las…",ops:["72 horas","24 horas","12 horas","2 semanas"],ok:0},
+    {q:"Con adolescentes, la adaptación clave es…",ops:["Respetar su autonomía e incluir a sus pares","Usar juego, dibujo y palabras simples","Hablar despacio y revisar su medicación","Decidir por ellos para darles más seguridad"],ok:0}]},
+  {titulo:"Lo que NO se debe hacer en PAP",items:[
+    ["No forzar","a revivir el evento traumático."],
+    ["No decir","«sé cómo te sientes», ni minimizar el dolor."],
+    ["No prometer","«todo va a estar bien» o que el dolor pasará pronto."],
+    ["Tampoco","dar diagnósticos, tomar decisiones por la persona ni fotografiar o filmar."]],
+   preguntas:[
+    {q:"¿Cuál de estas frases se debe evitar en PAP?",ops:["«Todo va a estar bien»","«Veo que tiene mucho miedo»","«Estoy aquí con usted»","«¿Qué necesita en este momento?»"],ok:0},
+    {q:"¿Cuál de estas acciones sí corresponde a los PAP?",ops:["Conectar a la persona con ayuda práctica","Pedirle que relate todo lo vivido en detalle","Filmar la escena para documentarla","Darle un diagnóstico preliminar"],ok:0}]}
+];
+var PMAP={};PERSONAS.forEach(function(p){PMAP[p.id]=p;});
+var CLAVES_STD=["escena","senales","accion","triage","abierta"];
+PERSONAS.forEach(function(p){if(!p.pasos)p.pasos=CLAVES_STD;});
+function maxPersona(p){return 3+3*p.pasos.length;}
+var PREG_TRIVIA=ESTUDIOS.reduce(function(a,e){return a+e.preguntas.length;},0);
+var MAX_TOTAL=PERSONAS.reduce(function(a,p){return a+maxPersona(p);},0)+REPLICAS_VENT.length*2+PREG_TRIVIA*2;
+
+function norm(s){return String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9 ]+/g," ").replace(/\s+/g," ");}
+function contieneSinNegar(t,kw){var i=t.indexOf(kw);while(i>=0){var pre=t.slice(Math.max(0,i-14),i);if(!/(^| )(no|nunca|jamas|ni|sin)( |$)/.test(pre))return true;i=t.indexOf(kw,i+1);}return false;}
+function calificarAbierta(ab,texto){var t=" "+norm(texto)+" ";var crit=ab.crit.map(function(c){return c.kw.some(function(k){return t.indexOf(k)>=0;});});
+  var errs=(ab.err||[]).filter(function(e){return e.kw.some(function(k){return contieneSinNegar(t,k);});}).map(function(e){return e.d;});
+  return {pts:Math.max(0,Math.min(3,crit.filter(Boolean).length-errs.length)),crit:crit,err:errs};}
+function contarPalabras(s){return (String(s||"").trim().match(/\S+/g)||[]).length;}
+function ptsTiempo(e){return e>=70?3:e>=45?2:e>=20?1:0;}
+
+/* ============ PAP POR GRUPOS DE EDAD (modelo de Slaikeu) ============ */
+var PUNTOS_ORAL=5, MAX_PAP=15;
+var PASOS_PAP=["Contacto","Dimensiones","Soluciones","Acción","Seguimiento","Voz"];
+var NOMBRE_PASO_PAP=["Contacto psicológico","Dimensiones del problema","Posibles soluciones","Acción concreta","Seguimiento"];
+var EDADES=[
+{
+  id:"mateo",nombre:"Mateo",edad:6,grupo:"Niñez",color:"#7FC8F8",aparece:35,
+  radio:"Puesto de atención: un niño de 6 años no suelta a su papá y no habla. Necesita PAP.",
+  grito:["*llanto*","¡Papiii!","(se tapa los oídos)"],
+  observa:"En el puesto de atención, Mateo no suelta la pierna de su papá desde la primera réplica. No habla, se tapa los oídos cada vez que pasa una sirena y se orinó encima. Su papá, Marco, está agotado: «No sé qué hacer con él, no quiere ni tomar agua».",
+  pasos:[
+    {tipo:"abierta",preg:"Escribe cómo te ubicas y lo primero que le dices a Mateo.",
+     crit:[
+      {d:"Se ubica a su altura, sin separarlo de su papá",kw:["altura","agach","arrodill","a su nivel","cuclillas","me siento","junto a su papa","con su papa","al lado de su papa","sin separarlo"]},
+      {d:"Usa el juego, el dibujo o palabras simples",kw:["dibuj","crayon","jugar","juego","jugamos","peluche","juguete","colores","pintar"]},
+      {d:"Se presenta y le ofrece cuidado",kw:["soy ","me llamo","te voy a cuidar","te cuido","cuidarte","estoy aqui","estoy contigo","ayudarte","te acompano"]}
+     ],
+     err:[{kw:["no llores","deja de llorar","valiente","ya paso","no pasa nada","eres grande","los ninos grandes","calmate","no tengas miedo"],d:"Invalida su emoción o le pide que la suprima"}],
+     experta:"Me agacho a su altura, junto a su papá, sin separarlos. «Hola, Mateo, me llamo Ana. Tu papá y yo te vamos a cuidar. ¿Quieres que dibujemos juntos con estos crayones?» Dejo que me mire y que conteste cuando quiera."},
+    {tipo:"opcion",preg:"¿Cómo exploras qué pasó y qué necesita Mateo?",ops:[
+      {t:"Le pides que dibuje lo que quiera y, con su papá, revisas cómo durmió, si comió y qué le da miedo ahora.",q:3,f:"Con niños, el dibujo permite explorar sin forzar el relato, y el cuidador completa el pasado inmediato, el presente y el futuro inmediato."},
+      {t:"Le preguntas a Mateo, paso a paso y con mucho detalle, todo lo que vio y escuchó en el momento del terremoto.",q:0,f:"Forzar el relato puede retraumatizar. Los PAP no obligan a contar lo vivido."},
+      {t:"Le preguntas solo a su papá qué pasó, mientras Mateo espera sentado aparte, con otro brigadista del equipo.",q:1,f:"El papá aporta información útil, pero separar a Mateo de su cuidador aumenta su miedo."},
+      {t:"Le explicas a Mateo, con calma y con detalle, por qué se mueven las placas tectónicas, para que entienda y no se asuste.",q:0,f:"Una explicación técnica no explora sus necesidades y es demasiado abstracta para su edad."}
+    ]},
+    {tipo:"abierta",sit:"Mateo se orinó encima y no quiere separarse de su papá. Esta noche dormirán en el albergue.",preg:"¿Qué posibles soluciones exploras con el papá para esta noche?",
+     crit:[
+      {d:"Mantener rutinas (dormir, comer, horarios)",kw:["rutina","horario","hora de dormir","dormir","comer","cena","cuento"]},
+      {d:"Un objeto de apego o el juego como recurso",kw:["peluche","objeto","cobija","juguete","manta","almohada","dibuj","jugar","juego"]},
+      {d:"Cercanía con el cuidador y normalizar la regresión sin regañar",kw:["cerca","junto","no separarlo","no lo separe","normal","esperable","regres","no lo regane","sin regan","paciencia"]}
+     ],
+     err:[{kw:["castig","regan","que duerma solo","dejarlo solo","que no sea bebe"],d:"Castiga o separa al niño"}],
+     experta:"Le explico al papá que orinarse y no querer separarse es esperable a esta edad, y que tenga paciencia y no lo regañe. Acordamos una rutina sencilla para dormir en el albergue, que Mateo duerma cerca de él y que lleve un objeto de apego, como su cobija o un peluche. Les sugiero jugar o dibujar juntos."},
+    {tipo:"opcion",sit:"El papá dice: «No puedo más, no sé qué hacer». Mateo no está en riesgo.",preg:"¿Qué acción concreta propones?",ops:[
+      {t:"Facilitadora: le propones elegir juntos un paso para hoy y dejas que el papá decida cómo hacerlo.",q:3,f:"Sin riesgo alto, la postura es facilitadora: acompañas a que el cuidador recupere el control."},
+      {t:"Directiva: decides tú todo lo que la familia hará esta noche y se lo comunicas al papá con claridad.",q:1,f:"La postura directiva se reserva para el riesgo alto. Quitarle las decisiones al papá le resta control."},
+      {t:"Le sugieres que deje a Mateo con el equipo de la brigada esta noche para que él pueda descansar tranquilo.",q:0,f:"Separar al niño de su cuidador aumenta su angustia: la cercanía con el cuidador es protectora."},
+      {t:"Le recomiendas que le dé a Mateo un calmante suave para que pueda dormir mejor esta noche en el albergue.",q:0,f:"Nunca se recomiendan medicamentos sin prescripción, y menos a un niño."}
+    ]},
+    {tipo:"abierta",preg:"Escribe cómo acuerdas el seguimiento con el papá y en qué caso derivarías a Mateo.",
+     crit:[
+      {d:"Acuerda cuándo y cómo volver a contactar",kw:["llam","dos dias","2 dias","manana","contacto","volver a","visita","telefono","whatsapp","numero"]},
+      {d:"Define el criterio de derivación",kw:["si sigue","si no mejora","persiste","72 horas","derivar","derivo","psicolog","terapia breve","profesional"]},
+      {d:"Le dice qué señales observar",kw:["pesadilla","orin","dormir","miedo","comer","juego","separ","llanto"]}
+     ],
+     err:[{kw:["se le va a pasar solo","se le pasa solo","no hace falta","ya se le pasara"],d:"Minimiza la necesidad de seguimiento"}],
+     experta:"Le pido su número y quedo en llamarlo en dos días. Le explico que observe si Mateo sigue sin dormir, con pesadillas, si sigue orinándose o si no quiere separarse de él. Si a las 72 horas no hay mejoría, lo derivo a psicoterapia breve con un profesional."}
+  ],
+  resp:{bien:["(Mateo te mira y toma un crayón rojo.)","(Dibuja una casa con rayas.) …Se movía todo.","Papá: «Ok… la cobija azul, y que duerma conmigo.»","Papá: «Sí… mejor lo decido yo, pero contigo al lado.»","Papá: «Gracias. Te cuento cómo va.»"],
+    medio:"(Mateo se esconde detrás de la pierna de su papá.)",mal:"(Mateo se tapa los oídos y llora más fuerte.)"},
+  audio:"Graba cómo le hablarías a Mateo para que acepte dibujar contigo, con su papá al lado.",
+  guia:["Se pone a su altura y se presenta con palabras simples","Usa el juego o el dibujo","Incluye a su papá","Valida su miedo sin pedirle que no llore","Da seguridad sin prometer lo que no sabe"]
+},
+{
+  id:"valentina",nombre:"Valentina",edad:15,grupo:"Adolescencia",color:"#C9A7F5",aparece:85,
+  radio:"Puesto de atención: una adolescente rechaza ayuda y no deja de ver videos del sismo.",
+  grito:["Estoy bien…","¡Camila, contesta!","No necesito a nadie"],
+  observa:"Valentina grabó el sismo con su celular y no deja de ver los videos. Le tiemblan las manos. Su mejor amiga, Camila, vive en el edificio agrietado del norte y no contesta los mensajes. Su mamá trabaja en otra ciudad.",
+  pasos:[
+    {tipo:"abierta",sit:"Cuando te acercas, te dice: «Estoy bien, no necesito a nadie».",preg:"Escribe tu respuesta exacta.",
+     crit:[
+      {d:"Respeta su autonomía y no la presiona",kw:["no te voy a obligar","respeto","si quieres","cuando quieras","tu decides","tu decision","no tienes que","me quedo cerca","estare cerca","aqui estoy","aqui voy a estar"]},
+      {d:"Habla de igual a igual y nombra lo que observa",kw:["entiendo","se nota","veo que","es normal","preocup","asust","miedo","dificil","tiembl"]},
+      {d:"Abre espacio a su preocupación real",kw:["alguien","amiga","camila","contarme","que te preocupa","a quien","esperando","mensaje","noticias"]}
+     ],
+     err:[{kw:["todo va a estar bien","no deberias grabar","deja el celular","dame el celular","calmate","no exageres","eres una nina","se como te sientes"],d:"Promete, confronta, infantiliza o dice «sé cómo te sientes»"}],
+     experta:"«Está bien, no te voy a obligar a nada. Me quedo cerca por si me necesitas. Veo que le escribes a alguien y que te tiemblan las manos… ¿estás esperando noticias de alguien?»"},
+    {tipo:"opcion",sit:"Valentina dice en voz baja: «Si a Camila le pasó algo, yo no quiero seguir aquí».",preg:"¿Qué haces?",ops:[
+      {t:"Le preguntas directamente si está pensando en hacerse daño, y no la dejas sola.",q:3,f:"Preguntar directamente no induce la idea: permite evaluar el riesgo. Ante una frase así, se explora y no se deja sola a la persona."},
+      {t:"Cambias de tema con suavidad para no darle ideas y la ayudas a pensar en algo positivo mientras tanto.",q:0,f:"Es un mito que preguntar «da ideas». Evitar el tema deja el riesgo sin evaluar."},
+      {t:"Lo tomas como una expresión de angustia esperable, la validas y sigues buscando información sobre Camila.",q:1,f:"Validar está bien, pero esa frase es una señal de riesgo: hay que preguntar directamente."},
+      {t:"Pides por radio una ambulancia para trasladarla a psiquiatría, sin conversar más con ella sobre lo que dijo.",q:1,f:"Derivar puede ser necesario, pero sin explorar ni acompañar se pierde el vínculo y la información para decidir."}
+    ]},
+    {tipo:"abierta",sit:"Valentina niega ideas de hacerse daño: «Solo tengo mucho miedo».",preg:"Explora con ella qué ha intentado y qué puede hacer ahora para saber de Camila y sentirse acompañada.",
+     crit:[
+      {d:"Pregunta qué ha intentado",kw:["que has intentado","que has hecho","intentaste","ya le escribiste","ya llamaste","a quien le has","que hiciste"]},
+      {d:"Propone vías concretas de información",kw:["puesto de mando","rescate","bomberos","lista","registro","familia de camila","padres de camila","mama de camila","preguntar"]},
+      {d:"Incluye a sus pares o a un adulto de confianza",kw:["amig","companer","tia","tio","mama","adulto","alguien de confianza","grupo","prima"]}
+     ],
+     err:[{kw:["anda a buscarla","ve a buscarla","entra al edificio","vamos al edificio"],d:"La expone a un riesgo físico"}],
+     experta:"«¿Qué has intentado hasta ahora?» Me cuenta que le escribe cada minuto. Le propongo preguntar en el puesto de mando, que tiene la lista de rescatados, y escribir a los padres de Camila. Le pregunto qué amigo o adulto de confianza puede estar con ella mientras tanto, y nombra a su tía."},
+    {tipo:"opcion",sit:"Su mamá no llega hasta mañana. Valentina sigue sola en el puesto.",preg:"¿Qué acción concreta propones?",ops:[
+      {t:"Acuerdas con ella llamar a su tía y le pides que elija dónde esperar, sin dejarla sola mientras tanto.",q:3,f:"Postura facilitadora con un límite claro: es menor, así que un adulto debe acompañarla, y ella participa en la decisión."},
+      {t:"Le dices que, como ya está más tranquila, puede irse caminando sola hasta su casa a esperar a su mamá.",q:0,f:"Es menor de edad y está afectada: no se va sola."},
+      {t:"Decides tú que pase la noche en el albergue y le quitas el celular para que deje de ver los videos del sismo.",q:1,f:"Protegerla es correcto, pero imponer y quitarle el celular rompe el vínculo y no respeta su autonomía."},
+      {t:"La dejas en el puesto de atención con su celular y le pides que te avise si llega a necesitar algo más tarde.",q:1,f:"Queda en un lugar seguro, pero sin un adulto responsable ni un acuerdo concreto."}
+    ]},
+    {tipo:"abierta",preg:"Escribe cómo acuerdas el seguimiento con Valentina y qué le dices sobre los videos.",
+     crit:[
+      {d:"Acuerda un contacto de seguimiento",kw:["escrib","llam","manana","contacto","whatsapp","numero","volver","171"]},
+      {d:"Sugiere limitar la exposición a videos y redes",kw:["videos","redes","celular","pantalla","silenci","dejar de ver","menos","grupo"]},
+      {d:"Le dice cuándo pedir ayuda profesional",kw:["si no puedes dormir","si sigues","si persiste","72 horas","pensamientos","hacerte dano","profesional","psicolog","pedir ayuda","derivar"]}
+     ],
+     err:[{kw:["vas a quedar traumada","estas traumada","tienes tept","no pasa nada"],d:"Patologiza o minimiza"}],
+     experta:"Le pido su número y quedo en escribirle mañana; también le dejo el 171 del MSP. Le sugiero silenciar el grupo y dejar de ver los videos unos días, porque mantienen el susto encendido. Si en 72 horas no puede dormir o vuelven los pensamientos de no querer seguir, que pida ayuda a un profesional ese mismo día."}
+  ],
+  resp:{bien:["…Mi amiga Camila vive ahí. No me contesta.","(Baja la mirada.) No… no quiero hacerme nada. Solo tengo mucho miedo.","Ok… le escribo a la mamá de Camila. Y que venga mi tía.","Está bien. Llamemos a mi tía; la espero aquí.","Ok. Silencio el grupo. Mañana te escribo."],
+    medio:"(Se cruza de brazos.) Ajá… como digas.",mal:"(Se aleja un par de pasos.) Déjame en paz, no entiendes nada."},
+  audio:"Graba cómo le responderías a Valentina cuando te dice «no necesito a nadie».",
+  guia:["Le habla de igual a igual, sin infantilizarla","Respeta su espacio y su decisión","Nombra lo que observa que siente","Le ofrece una acción concreta sobre Camila","No promete que todo va a estar bien"]
+},
+{
+  id:"lucia",nombre:"Lucía",edad:35,grupo:"Adultez",color:"#F5B38A",aparece:135,
+  radio:"Puesto de atención: una madre con dos niños está bloqueada; perdió su casa y su puesto.",
+  grito:["Lo perdí todo…","No sé por dónde empezar","…"],
+  observa:"Lucía está sentada en el suelo del puesto de atención, con sus dos hijos dormidos al lado. Su casa quedó inhabitable y su puesto del mercado se derrumbó. Repite: «No sé por dónde empezar, lo perdí todo». No llora; mira al vacío y contesta con monosílabos.",
+  pasos:[
+    {tipo:"abierta",preg:"Escribe cómo inicias el contacto con Lucía.",
+     crit:[
+      {d:"Se presenta y la llama por su nombre",kw:["soy ","me llamo","lucia","brigada"]},
+      {d:"Valida y nombra lo que observa, sin minimizar",kw:["veo que","se nota","entiendo","es mucho","muchisimo","abrum","dificil","perdi","perdio","normal"]},
+      {d:"Ofrece presencia y tolera el silencio",kw:["estoy aqui","me quedo","tengo tiempo","escuch","acompan","cuando quiera","a su lado","despacio","silencio"]}
+     ],
+     err:[{kw:["se como te sientes","se como se siente","no es para tanto","al menos","todo va a estar bien","podria ser peor","sea fuerte"],d:"Minimiza, promete o dice «sé cómo se siente»"}],
+     experta:"Me siento a su lado, a su altura. «Lucía, me llamo Ana, soy de la brigada. Veo que es muchísimo lo que está pasando. Me quedo aquí con usted; podemos ir despacio.» Tolero el silencio y espero."},
+    {tipo:"opcion",preg:"¿Qué preguntas te ayudan a explorar las dimensiones del problema con Lucía?",ops:[
+      {t:"«¿Qué pasó con su casa?», «¿con qué cuenta para esta noche?» y «¿qué le preocupa de mañana?»",q:3,f:"Exploras el pasado inmediato, el presente (recursos) y el futuro inmediato (riesgos), como propone Slaikeu."},
+      {t:"«¿Cómo se sintió exactamente en el momento del terremoto? Cuénteme todo lo que vio, con detalle.»",q:0,f:"Forzar el relato del evento no es parte de los PAP y puede retraumatizar."},
+      {t:"«¿Desde cuándo se siente así? ¿Ha tenido antes episodios de depresión o de ansiedad en su vida?»",q:1,f:"Indagar antecedentes es propio de una evaluación clínica; no explora sus recursos ni sus riesgos inmediatos."},
+      {t:"«¿Tiene seguro para la casa? Porque sin un seguro va a ser muy difícil que recupere lo que perdió.»",q:0,f:"Anticipa un escenario negativo y aumenta la desesperanza."}
+    ]},
+    {tipo:"abierta",sit:"Lucía dice: «No sé por dónde empezar».",preg:"Escribe cómo exploras con ella posibles soluciones.",
+     crit:[
+      {d:"Pregunta qué ha intentado o cómo resolvió otras crisis",kw:["que ha intentado","que ha hecho","otras veces","antes","resolvio","otras crisis","otras ocasiones","que le ayudo"]},
+      {d:"Identifica recursos y redes disponibles",kw:["familia","herman","albergue","vecin","mies","municipio","ayuda","apoyo","red","quien"]},
+      {d:"Prioriza un paso a la vez",kw:["primero","priori","un paso","paso a paso","lo mas urgente","esta noche","hoy"]}
+     ],
+     err:[{kw:["yo me encargo de todo","haga lo que le digo","no piense en eso"],d:"Decide por ella o evita el problema"}],
+     experta:"«Vamos paso a paso. ¿Qué es lo más urgente para esta noche?» Le pregunto cómo resolvió otras crisis y con quién cuenta: menciona a su hermana Gloria. Revisamos juntas las opciones: el albergue, la casa de su hermana y la ayuda del MIES para damnificados."},
+    {tipo:"opcion",sit:"Lucía decide llamar a su hermana para pasar la noche allá. No hay riesgo alto.",preg:"¿Cuál es tu acción concreta?",ops:[
+      {t:"Facilitadora: la ayudas a hacer la llamada y a anotar qué llevar, y ella decide los detalles.",q:3,f:"Información clara y práctica que la ayuda a decidir y a recuperar el control: justo la adaptación para adultos."},
+      {t:"Directiva: llamas tú a la hermana, organizas el traslado y le comunicas a Lucía lo que va a pasar.",q:1,f:"Resuelve, pero decide por ella; con un adulto sin riesgo alto, la postura es facilitadora."},
+      {t:"Le dices que antes de ir hable con un psicólogo, porque así no está bien para cuidar a sus dos hijos.",q:0,f:"Juzga su capacidad y retrasa una solución concreta que ella ya eligió."},
+      {t:"Le das tu número personal para que te llame a cualquier hora del día si necesita que la ayudes en algo.",q:1,f:"La intención es buena, pero no es una acción concreta y crea dependencia; el seguimiento se acuerda por canales formales."}
+    ]},
+    {tipo:"abierta",preg:"Escribe cómo cierras con Lucía y cómo acuerdas el seguimiento.",
+     crit:[
+      {d:"Acuerda cuándo y cómo contactarla",kw:["llam","manana","dos dias","contacto","telefono","numero","visita","escrib"]},
+      {d:"La enlaza con otros servicios",kw:["mies","municipio","centro de salud","trabajo social","credito","comerciantes","servicios","registro","oficina"]},
+      {d:"Define señales para derivar",kw:["si no duerme","si no come","si no puede","72 horas","persiste","profesional","psicolog","deriv"]}
+     ],
+     err:[{kw:["todo va a estar bien","pronto se le va a pasar","ya pasara"],d:"Promete que el dolor pasará pronto"}],
+     experta:"Le digo que la llamo mañana para saber cómo pasaron la noche en casa de su hermana. La enlazo con el MIES y con la oficina municipal que registra a los comerciantes afectados. Si en 72 horas sigue sin poder dormir, comer o hacer lo básico, la derivo a un profesional."}
+  ],
+  resp:{bien:["(Lucía te mira por primera vez.) …Gracias por quedarse.","La pared del cuarto se cayó. Esta noche no sé dónde… mañana, el puesto…","Mi hermana Gloria vive en Durán. Podría ir allá.","(Toma el teléfono.) Ok… llamo yo. Ayúdeme a anotar.","Ok. Mañana hablamos. Gracias."],
+    medio:"(Lucía asiente sin mirarte y vuelve a quedarse en silencio.)",mal:"(Lucía se encierra más.) Usted no entiende nada."},
+  audio:"Graba cómo le hablarías a Lucía cuando te dice «no sé por dónde empezar».",
+  guia:["Usa su nombre y se presenta","Valida sin minimizar ni decir «sé cómo se siente»","Tolera el silencio y habla pausado","Da información clara y práctica","La ayuda a decidir un paso concreto"]
+},
+{
+  id:"ernesto",nombre:"Don Ernesto",edad:78,grupo:"Adultez mayor",color:"#B8D4A8",aparece:185,
+  radio:"Puesto de atención: un adulto mayor desorientado pregunta por su esposa fallecida.",
+  grito:["¿Elena?","¿Qué pasó?","Mis pastillas…"],
+  observa:"Don Ernesto está sentado en una banca del puesto de atención, en pijama. Perdió su audífono, no tomó sus pastillas de la presión y pregunta por su esposa Elena, que falleció hace años, como si estuviera en casa. Dice: «Yo ya viví el terremoto del 2016, pero esta vez no sé qué hacer».",
+  pasos:[
+    {tipo:"abierta",preg:"Don Ernesto no te escucha bien. Describe cómo te ubicas y cómo hablas, y escribe tu primera frase.",
+     crit:[
+      {d:"Compensa la limitación sensorial (de frente, luz, labios, gestos)",kw:["luz","de frente","frente a el","labios","cara","mirand","gesto","escrib","papel"]},
+      {d:"Habla despacio, claro y con frases cortas",kw:["despacio","claro","grave","tono","pausad","frases cortas","sin gritar","lento"]},
+      {d:"Trato digno (usted, don Ernesto)",kw:["don ernesto","usted","senor","su nombre","respeto"]}
+     ],
+     err:[{kw:["abuelito","tranquilito","viejito","mijo","papito"],d:"Infantiliza (edadismo)"}],
+     experta:"Me siento frente a él, donde haya luz, para que pueda leerme los labios. Hablo despacio, claro y con un tono grave: «Buenas tardes, don Ernesto. Soy Ana, de la brigada. Vengo a acompañarlo»."},
+    {tipo:"opcion",preg:"¿Qué priorizas al explorar las dimensiones del problema con don Ernesto?",ops:[
+      {t:"Sus necesidades físicas y su medicación: qué pastillas toma, si comió y si siente mareo o dolor.",q:3,f:"En adultos mayores, revisar la medicación y las necesidades físicas es parte central de los PAP."},
+      {t:"Le corriges con firmeza que su esposa Elena murió hace años, para que se ubique en la realidad del momento.",q:1,f:"Orientarlo es necesario, pero confrontarlo así reactiva el duelo y aumenta la agitación."},
+      {t:"Le pides que te cuente con mucho detalle cómo vivió el terremoto del 2016, para comparar ambas experiencias.",q:1,f:"Su experiencia es un recurso, pero ahora lo urgente es lo físico, y no se fuerza el relato."},
+      {t:"Le pides el número de su familia y lo dejas esperando solo en la banca hasta que alguien venga a buscarlo.",q:0,f:"Dejarlo solo, desorientado y sin medicación lo expone a riesgos."}
+    ]},
+    {tipo:"abierta",preg:"Escribe cómo usas la experiencia de vida de don Ernesto para buscar soluciones con él.",
+     crit:[
+      {d:"Le pregunta qué le ayudó en crisis anteriores",kw:["2016","la otra vez","antes","como hizo","que le ayudo","en ese entonces","experiencia","aquella vez"]},
+      {d:"Identifica su red de apoyo",kw:["hija","hijo","familia","vecin","iglesia","comunidad","amigos","quien","marlene"]},
+      {d:"Incluye sus necesidades físicas y su medicación",kw:["pastilla","medic","presion","receta","audifono","comer","centro de salud","equipo de salud"]}
+     ],
+     err:[{kw:["abuelito","a su edad ya no","ya no puede","no se preocupe usted por nada"],d:"Edadismo o le quita el control"}],
+     experta:"«Don Ernesto, usted ya pasó por el del 2016. ¿Qué le ayudó esa vez?» Me cuenta que se quedó con su hija Marlene y que la iglesia del barrio los ayudó. Con eso planeamos: llamar a Marlene, conseguir sus pastillas de la presión con el equipo de salud y reponer el audífono."},
+    {tipo:"opcion",sit:"Don Ernesto se marea al ponerse de pie y no recuerda qué pastillas toma.",preg:"¿Qué postura tomas?",ops:[
+      {t:"Directiva: avisas ya al equipo de salud, lo dejas sentado y llamas tú a su hija para confirmar sus pastillas.",q:3,f:"Con riesgo médico, la postura es directiva: actúas para protegerlo, sin dejar de explicarle lo que haces."},
+      {t:"Facilitadora: le preguntas qué prefiere hacer y esperas con paciencia a que él decida cuándo ir a ver al médico.",q:1,f:"Respetar su autonomía es valioso, pero con mareo y sin medicación el riesgo es alto: hace falta una postura directiva."},
+      {t:"Le das una de las pastillas para la presión que tiene otra señora en el puesto, para que no se le suba más.",q:0,f:"Nunca se administran medicamentos de otra persona ni sin prescripción."},
+      {t:"Lo ayudas a caminar despacio alrededor de la carpa para que se le pase el mareo antes de que llegue su hija.",q:0,f:"Con mareo, caminar aumenta el riesgo de caídas en un adulto mayor."}
+    ]},
+    {tipo:"abierta",preg:"Escribe las indicaciones y el seguimiento que acuerdas por teléfono con Marlene, su hija.",
+     crit:[
+      {d:"Rutinas, medicación y audífono",kw:["rutina","horario","medic","pastilla","presion","comida","dormir","audifono"]},
+      {d:"Señales de alarma",kw:["confus","desorient","mareo","dolor","pecho","caida","se cae","urgencia","si empeora","no reconoce"]},
+      {d:"Acompañamiento y seguimiento",kw:["llam","manana","visita","acompan","no dejarlo solo","compania","elena","recuerdos","contacto"]}
+     ],
+     err:[{kw:["no le expliques","no entiende","a su edad"],d:"Edadismo"}],
+     experta:"1) Mantener sus horarios de comida, sueño y la medicación para la presión; reponer el audífono. 2) Ir a urgencias si se confunde más, se marea, tiene dolor de pecho o se cae. 3) Acompañarlo y dejarlo hablar de la casa y de Elena. Quedo en llamarla mañana para saber cómo sigue."}
+  ],
+  resp:{bien:["(Te mira a la cara.) Sí, joven… ahora sí le entiendo.","(Se toca el bolsillo.) Las pastillas… se quedaron en la mesa de noche.","En el 2016 me quedé donde mi hija Marlene. La iglesia nos ayudó mucho.","(Se queda sentado.) Gracias por no dejarme solo.","Marlene: «Anotado. Gracias por cuidarlo.»"],
+    medio:"(Don Ernesto frunce el ceño.) ¿Cómo dice? No le escuché bien.",mal:"(Don Ernesto se molesta.) ¡No me trate así! Yo sé lo que digo."},
+  audio:"Graba cómo le hablarías a don Ernesto cuando pregunta por su esposa Elena.",
+  guia:["Se presenta mirándolo de frente","Habla despacio, claro y sin infantilizar","Lo orienta sin discutir sobre Elena","Se apoya en su experiencia de vida","Revisa su medicación y necesidades físicas"]
+}
+];
+var EMAP={};EDADES.forEach(function(p){EMAP[p.id]=p;});
+var TOTAL_CASOS=PERSONAS.length+EDADES.length;
+MAX_TOTAL+=EDADES.length*(MAX_PAP+PUNTOS_ORAL);
+
+/* Manual: PAP por grupos de edad (contenido de la clase U2 T2) */
+var MANUAL=[
+  {g:"Niñez",clave:"Juego, dibujo y palabras simples; mantener rutinas y cercanía con sus cuidadores.",
+   pasos:["Contacto: a su altura y junto a su cuidador; preséntate con palabras simples y usa un juguete o crayones.","Dimensiones: deja que dibuje o juegue; el cuidador cuenta cómo durmió, comió y qué le asusta.","Soluciones: rutinas para dormir y comer, un objeto de apego, juego.","Acción: casi siempre a través del cuidador; nunca lo separes de él.","Seguimiento: llama al cuidador en dos o tres días; si el miedo sigue a las 72 h, deriva."],
+   reac:"Regresiones (orinarse, chuparse el dedo), miedo a separarse, pesadillas, juego repetitivo del evento, mutismo."},
+  {g:"Adolescencia",clave:"Respetar su autonomía, hablar de igual a igual e incluir a sus pares como apoyo.",
+   pasos:["Contacto: sin infantilizar; ofrece ayuda y respeta si la rechaza al inicio.","Dimensiones: pregunta qué le preocupa; si hay frases de muerte, pregunta directamente por autolesión.","Soluciones: qué ha intentado; amigos y adultos de confianza.","Acción: facilitadora, con límites claros (es menor: un adulto responsable debe acompañarla).","Seguimiento: un contacto acordado con ella; limitar videos y redes del evento."],
+   reac:"Irritabilidad, rechazo de ayuda, necesidad de control, conductas de riesgo, uso intenso de redes."},
+  {g:"Adultez",clave:"Información clara y práctica; ayudarles a decidir y a recuperar el control.",
+   pasos:["Contacto: preséntate, usa su nombre, valida y tolera el silencio.","Dimensiones: qué pasó, con qué cuenta hoy y qué le preocupa de mañana.","Soluciones: qué ha hecho en otras crisis; prioriza un paso a la vez.","Acción: facilitadora si puede actuar sola; directiva si el riesgo es alto.","Seguimiento: llamada acordada y enlace con servicios (MIES, municipio, salud)."],
+   reac:"Bloqueo, culpa, preocupación por sus dependientes, pérdidas materiales y laborales."},
+  {g:"Adultez mayor",clave:"Hablar despacio, revisar medicación y necesidades físicas, y apoyarse en su experiencia de vida.",
+   pasos:["Contacto: de frente, con luz, voz clara y trato digno («usted», «don»).","Dimensiones: medicación, comida, mareo o dolor; oriéntalo sin confrontar.","Soluciones: «¿qué le ayudó la otra vez?»; su red familiar y comunitaria.","Acción: directiva ante un riesgo médico, explicándole lo que haces.","Seguimiento: indicaciones por escrito para la familia y señales de alarma."],
+   reac:"Desorientación, confusión aumentada por el estrés, dificultades sensoriales, riesgo médico, sentirse una carga."}
+];
+
+/* ============ ESTADO ============ */
+var S={nombre:"",grupo:"",pap:{},reloj:0,done:{},res:{},estado:{},replicas:{},penal:0,orden:[],enviado:false,vistoFin:false,radioVisto:{},agenda:null,spawn:{},estudio:{},trivia:{}};
+function guardar(){try{localStorage.setItem(LS_KEY,JSON.stringify(S));}catch(e){}}
+function cargar(){try{var r=localStorage.getItem(LS_KEY);if(r){var o=JSON.parse(r);for(var k in o)S[k]=o[k];return true;}}catch(e){}return false;}
+PERSONAS.forEach(function(p){if(S.estado[p.id]==null)S.estado[p.id]=100;});
+/* ============ UTILIDADES ============ */
+function $(id){return document.getElementById(id);}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}return a;}
+var toastT;function toast(m){var t=$("toast");t.textContent=m;t.classList.add("on");clearTimeout(toastT);toastT=setTimeout(function(){t.classList.remove("on");},3400);}
+function nDone(){return PERSONAS.filter(function(p){return S.done[p.id];}).length+EDADES.filter(function(p){return S.pap[p.id]&&S.pap[p.id].done;}).length;}
+function mmss(s){s=Math.max(0,Math.floor(s));return ("0"+Math.floor(s/60)).slice(-2)+":"+("0"+s%60).slice(-2);}
+var isCoarse=!!(window.matchMedia&&window.matchMedia("(pointer:coarse)").matches);
+if(isCoarse)document.body.classList.add("coarse");
+if(typeof THREE==="undefined"){var er=$("err");er.hidden=false;er.textContent="No se pudo cargar el motor 3D. Revisa tu conexión a internet y recarga la página.";throw new Error("THREE no cargó");}
+
+/* ============ ESCENA: PLAZA DEL MERCADO DE DÍA ============ */
+var canvas=$("c");
+var renderer=new THREE.WebGLRenderer({canvas:canvas,antialias:!isCoarse});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,isCoarse?1.5:2));
+var scene=new THREE.Scene();
+scene.background=new THREE.Color(0xD8CBB8);
+scene.fog=new THREE.FogExp2(0xD8CBB8,0.017);
+var camera=new THREE.PerspectiveCamera(60,1,0.1,220);
+scene.add(new THREE.HemisphereLight(0xEFE6D8,0x8A7A62,0.7));
+var sol=new THREE.DirectionalLight(0xFFE2B8,0.75);sol.position.set(25,40,15);scene.add(sol);
+var chispaLuz=new THREE.PointLight(0x9FD8FF,0,7,2);chispaLuz.position.set(-15.6,0.8,8.4);scene.add(chispaLuz);
+
+function mat(c,o){var m=new THREE.MeshLambertMaterial({color:c});if(o&&o.em){m.emissive=new THREE.Color(o.em);m.emissiveIntensity=o.ei||1;}return m;}
+function caja(w,h,d,c,x,y,z,o){var m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c,o));m.position.set(x,y,z);scene.add(m);return m;}
+var COL=[];function colision(x,z,w,d){var c={x0:x-w/2,x1:x+w/2,z0:z-d/2,z1:z+d/2};COL.push(c);return c;}
+
+/* Suelo: calle, plaza de piedra y vereda */
+var suelo=new THREE.Mesh(new THREE.PlaneGeometry(160,160),mat(0x7B7468));suelo.rotation.x=-Math.PI/2;scene.add(suelo);
+function texPlaza(){var cv=document.createElement("canvas");cv.width=cv.height=256;var x=cv.getContext("2d");x.fillStyle="#C9BB9F";x.fillRect(0,0,256,256);
+  x.strokeStyle="rgba(95,78,52,.45)";x.lineWidth=2;for(var i=0;i<=256;i+=32){x.beginPath();x.moveTo(i,0);x.lineTo(i,256);x.stroke();x.beginPath();x.moveTo(0,i);x.lineTo(256,i);x.stroke();}
+  var t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(10,10);return t;}
+var plaza=new THREE.Mesh(new THREE.PlaneGeometry(44,34),new THREE.MeshLambertMaterial({map:texPlaza()}));plaza.rotation.x=-Math.PI/2;plaza.position.set(0,0.02,2);scene.add(plaza);
+/* Grietas en el piso */
+[[-6,4,6,0.6],[5,9,5,-0.8],[-2,-6,7,0.3],[10,-4,4,1.2]].forEach(function(g){var m=new THREE.Mesh(new THREE.PlaneGeometry(g[2],0.12),new THREE.MeshBasicMaterial({color:0x3A3128}));m.rotation.x=-Math.PI/2;m.rotation.z=g[3];m.position.set(g[0],0.03,g[1]);scene.add(m);});
+
+/* Fuente rota */
+var fuente=new THREE.Mesh(new THREE.CylinderGeometry(2.4,2.6,0.7,20),mat(0xBDB09A));fuente.position.set(0,0.35,0);scene.add(fuente);
+var agua=new THREE.Mesh(new THREE.CircleGeometry(2.1,20),new THREE.MeshLambertMaterial({color:0x6F9BB0}));agua.rotation.x=-Math.PI/2;agua.position.set(0,0.66,0);scene.add(agua);
+var pilar=new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.4,1.6,8),mat(0xBDB09A));pilar.position.set(0.4,1.2,0);pilar.rotation.z=0.5;scene.add(pilar);
+var charco=new THREE.Mesh(new THREE.CircleGeometry(2.2,14),new THREE.MeshLambertMaterial({color:0x7A97A3,transparent:true,opacity:0.6}));charco.rotation.x=-Math.PI/2;charco.position.set(2.6,0.03,1.8);scene.add(charco);
+colision(0,0,5,5);
+
+/* Edificios del norte (uno agrietado) */
+function edificio(x,z,w,h,d,color,grieta,inclina){
+  var g=new THREE.Group();g.position.set(x,0,z);
+  var cuerpo=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(color));cuerpo.position.y=h/2;g.add(cuerpo);
+  for(var py=2;py<h-1;py+=2.6)for(var px=-w/2+1.4;px<w/2-0.8;px+=2.2){var v=new THREE.Mesh(new THREE.BoxGeometry(1.2,1.3,0.1),mat(0x5D6E78));v.position.set(px,py,d/2+0.02);g.add(v);
+    if(grieta&&Math.random()<0.35){v.material=mat(0x2B2B2B);}}
+  if(grieta){[[0,h*0.6,0.4],[-w*0.25,h*0.35,-0.7],[w*0.3,h*0.8,1.1]].forEach(function(c){for(var k=0;k<4;k++){var s=new THREE.Mesh(new THREE.BoxGeometry(0.12,1.3,0.06),new THREE.MeshBasicMaterial({color:0x221C16}));s.position.set(c[0]+k*0.35,c[1]-k*1.1,d/2+0.07);s.rotation.z=(k%2?-1:1)*c[2]*0.6;g.add(s);}});
+    var balc=new THREE.Mesh(new THREE.BoxGeometry(3,0.25,1.2),mat(0xA89C88));balc.position.set(0,4.2,d/2+0.6);balc.rotation.z=0.18;g.add(balc);}
+  if(inclina)g.rotation.z=inclina;
+  scene.add(g);var c=colision(x,z,w+0.4,d+0.4);c.edif=true;return g;
+}
+edificio(-24,-22,10,11,8,0xC9B79B,false);
+edificio(-12,-22,9,15,8,0xB7C2C7,true);
+edificio(0,-23,8,9,6,0xD3A98A,false);
+edificio(9,-22,9,13,8,0xC4B6A8,true,0.025);
+edificio(21,-22,9,10,8,0xA9B89A,false);
+/* Casas del oeste */
+[[-31,-9],[-31,1],[-31,11],[-31,20]].forEach(function(a,i){var g=edificio(a[0],a[1],7,6+(i%2)*2,8,[0xE3C48F,0xCF8F7A,0x9FB8C9,0xD9D0A8][i],i===1);g.rotation.y=Math.PI/2;});
+/* Mercado del este */
+var techoM=new THREE.Mesh(new THREE.BoxGeometry(12,0.5,30),mat(0x8F4A34));techoM.position.set(28,6.2,2);techoM.rotation.z=0.12;scene.add(techoM);
+for(var mz=-12;mz<=16;mz+=7){caja(0.4,6,0.4,0x6E6558,22.5,3,mz);caja(0.4,6,0.4,0x6E6558,33,3,mz);}
+caja(0.4,6,30,0xBFB29C,33.2,3,2);colision(28,2,12,30).edif=true;
+/* Puestos con toldos */
+var TOLDOS=[0xD7263D,0x2E933C,0xF2B705,0x2F6FB0,0xFF6B1A];
+function puesto(x,z,i,caido){
+  var g=new THREE.Group();g.position.set(x,0,z);
+  var mesa=new THREE.Mesh(new THREE.BoxGeometry(2.2,0.9,1.3),mat(0x8B6A48));mesa.position.y=0.45;g.add(mesa);
+  for(var f=0;f<7;f++){var fr=new THREE.Mesh(new THREE.SphereGeometry(0.13,6,5),mat([0xF2B705,0xD7263D,0x7FB33A,0xFF8A2A][f%4]));
+    fr.position.set(-0.8+f*0.27,caido?0.15:0.98,caido?0.9+Math.random()*0.8:0);g.add(fr);}
+  var toldo=new THREE.Mesh(new THREE.BoxGeometry(2.6,0.08,1.9),mat(TOLDOS[i%TOLDOS.length]));toldo.position.set(0,2.3,0.2);toldo.rotation.x=caido?0.5:0.15;g.add(toldo);
+  [[-1.2,-0.7],[1.2,-0.7],[-1.2,0.9],[1.2,0.9]].forEach(function(a){var p=new THREE.Mesh(new THREE.CylinderGeometry(0.04,0.04,2.3,5),mat(0x666666));p.position.set(a[0],1.15,a[1]);g.add(p);});
+  if(caido){mesa.rotation.z=0.4;mesa.position.y=0.35;}
+  g.rotation.y=-Math.PI/2;scene.add(g);colision(x,z,1.5,2.4);
+}
+puesto(19,-9,0);puesto(19,-4.6,1,true);puesto(19,0,2);puesto(19,8,3,true);puesto(19,12.5,4);
+/* Poste inclinado junto a Rosa */
+var posteR=new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.15,7,8),mat(0x7C746A));posteR.position.set(18.2,3.3,6.2);posteR.rotation.z=0.28;scene.add(posteR);colision(18.2,6.2,0.6,0.6);
+/* Poste caído y cable con corriente (oeste) */
+var posteC=new THREE.Mesh(new THREE.CylinderGeometry(0.13,0.16,7,8),mat(0x7C746A));posteC.position.set(-20.5,0.35,10.5);posteC.rotation.set(0,0.6,Math.PI/2);scene.add(posteC);
+var CABLE={x:-15.6,z:8.4,r:2.1};
+(function(){var pts=[];for(var i=0;i<=12;i++){var t=i/12;pts.push(new THREE.Vector3(-20.5+(CABLE.x+20.5)*t,0.12+Math.sin(t*Math.PI)*0.25,10.5+(CABLE.z-10.5)*t));}
+  var cur=new THREE.CatmullRomCurve3(pts);scene.add(new THREE.Mesh(new THREE.TubeGeometry(cur,20,0.035,5,false),mat(0x111111)));})();
+var aro=new THREE.Mesh(new THREE.RingGeometry(CABLE.r-0.12,CABLE.r,32),new THREE.MeshBasicMaterial({color:0xFF6B1A,transparent:true,opacity:0.55,side:THREE.DoubleSide}));aro.rotation.x=-Math.PI/2;aro.position.set(CABLE.x,0.05,CABLE.z);scene.add(aro);
+var CHISPAS=[];for(var ch=0;ch<18;ch++){var cm=new THREE.Mesh(new THREE.SphereGeometry(0.03,4,3),new THREE.MeshBasicMaterial({color:0xFFF3A0}));cm.visible=false;cm.userData={};scene.add(cm);CHISPAS.push(cm);}
+/* Escombros */
+function escombros(x,z,n,r){for(var i=0;i<n;i++){var s=0.3+Math.random()*0.7;var m=new THREE.Mesh(new THREE.BoxGeometry(s,s*0.6,s*0.8),mat([0x9C9284,0x8A8174,0xB1A796,0x6E655A][i%4]));
+  m.position.set(x+(Math.random()-0.5)*r,s*0.3,z+(Math.random()-0.5)*r);m.rotation.set(Math.random(),Math.random()*3,Math.random());scene.add(m);}colision(x,z,r*0.7,r*0.7);}
+escombros(-17,-16.5,14,2.6);escombros(13.5,-16.8,12,2.2);escombros(-27,6,8,2);escombros(25,15,8,2);
+/* Palmeras */
+function palmera(x,z){var tr=new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.25,5.5,7),mat(0x8A6E4C));tr.position.set(x,2.75,z);tr.rotation.z=0.08;scene.add(tr);
+  for(var i=0;i<7;i++){var h=new THREE.Mesh(new THREE.ConeGeometry(0.35,3,4),mat(0x4E7A3A));h.position.set(x+Math.cos(i)*1.2,5.4,z+Math.sin(i)*1.2);h.rotation.set(Math.sin(i)*1.2,0,-Math.cos(i)*1.2);scene.add(h);}
+  colision(x,z,0.7,0.7);}
+[[-10,10],[10,12],[-12,-6],[12,-8],[-22,-10],[24,-14]].forEach(function(a){palmera(a[0],a[1]);});
+/* Puesto de atención (sur) y ambulancia */
+var carpa=new THREE.Group();carpa.position.set(-3,0,21);
+var tela=new THREE.Mesh(new THREE.BoxGeometry(7,0.2,5),new THREE.MeshLambertMaterial({color:0xF2F2F2,transparent:true,opacity:0.45}));tela.position.y=2.6;carpa.add(tela);
+[[0,2.5,7.05,0.12],[0,-2.5,7.05,0.12],[3.5,0,0.12,5.05],[-3.5,0,0.12,5.05]].forEach(function(a){var fr=new THREE.Mesh(new THREE.BoxGeometry(a[2],0.4,a[3]),mat(0xD7263D));fr.position.set(a[0],2.35,a[1]);carpa.add(fr);});
+[[-3.3,-2.3],[3.3,-2.3],[-3.3,2.3],[3.3,2.3]].forEach(function(a){var p=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,2.6,5),mat(0x999999));p.position.set(a[0],1.3,a[1]);carpa.add(p);});
+scene.add(carpa);
+caja(5.2,2.3,2.4,0xF5F5F5,9,1.45,22);caja(1.8,1.9,2.4,0xF5F5F5,12.4,1.25,22);caja(5.22,0.25,2.42,0xD7263D,9,1.1,22);
+var baliza=caja(0.5,0.22,0.5,0x2F6FFF,7,2.72,22,{em:0x2F6FFF,ei:0.3});colision(10,22,7.6,2.8);
+var CARTELES=[];
+function cartel(texto,x,y,z,w,fondo,col){var cv=document.createElement("canvas");cv.width=512;cv.height=128;var c=cv.getContext("2d");
+  c.fillStyle=fondo||"#1F2328";c.fillRect(0,0,512,128);c.fillStyle=col||"#F1E9D6";c.font="800 54px 'Barlow Condensed', 'Arial Narrow', sans-serif";c.textAlign="center";c.textBaseline="middle";c.fillText(texto,256,66);
+  var sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv)}));sp.scale.set(w,w/4,1);sp.position.set(x,y,z);scene.add(sp);CARTELES.push(sp);return sp;}
+cartel("PUESTO DE ATENCIÓN",-3,4.1,21,5,"#D7263D","#FFFFFF");
+cartel("MERCADO",22,7.6,2,5);
+
+/* Polvo en suspensión */
+function texPolvo(){var cv=document.createElement("canvas");cv.width=cv.height=64;var x=cv.getContext("2d");var gr=x.createRadialGradient(32,32,2,32,32,32);gr.addColorStop(0,"rgba(190,170,140,0.8)");gr.addColorStop(1,"rgba(190,170,140,0)");x.fillStyle=gr;x.fillRect(0,0,64,64);return new THREE.CanvasTexture(cv);}
+var polvoTex=texPolvo(), POLVO=[];
+for(var pi=0;pi<40;pi++){var sp=new THREE.Sprite(new THREE.SpriteMaterial({map:polvoTex,transparent:true,depthWrite:false,opacity:0.35}));
+  sp.position.set((Math.random()-0.5)*60,Math.random()*5,(Math.random()-0.5)*44);var k=2+Math.random()*4;sp.scale.set(k,k,1);sp.userData={v:0.2+Math.random()*0.4,base:0.25+Math.random()*0.2};POLVO.push(sp);scene.add(sp);}
+/* Palomas */
+var AVES=[];
+for(var ai=0;ai<14;ai++){var ave=new THREE.Group();var cu=new THREE.Mesh(new THREE.BoxGeometry(0.16,0.12,0.3),mat(0x6C6F75));ave.add(cu);
+  var a1=new THREE.Mesh(new THREE.BoxGeometry(0.4,0.02,0.18),mat(0x8A8D93));a1.position.x=-0.25;ave.add(a1);var a2=a1.clone();a2.position.x=0.25;ave.add(a2);
+  ave.userData={a1:a1,a2:a2,vuela:false,base:new THREE.Vector3((Math.random()-0.5)*16,0.08,(Math.random()-0.5)*12+4),vel:new THREE.Vector3()};
+  ave.position.copy(ave.userData.base);scene.add(ave);AVES.push(ave);}
+
+/* ============ PERSONAS ============ */
+function persona(o){
+  var g=new THREE.Group(),body=new THREE.Group();g.add(body);
+  var legGeo=new THREE.CylinderGeometry(0.11,0.09,0.82,8);legGeo.translate(0,-0.41,0);
+  var lL=new THREE.Mesh(legGeo,mat(o.pants));lL.position.set(-0.13,0.85,0);
+  var lR=new THREE.Mesh(legGeo,mat(o.pants));lR.position.set(0.13,0.85,0);
+  var torso=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.27,0.72,10),mat(o.shirt));torso.position.y=1.21;
+  var armGeo=new THREE.CylinderGeometry(0.075,0.06,0.66,7);armGeo.translate(0,-0.33,0);
+  var aL=new THREE.Mesh(armGeo,mat(o.shirt));aL.position.set(-0.32,1.53,0);
+  var aR=new THREE.Mesh(armGeo,mat(o.shirt));aR.position.set(0.32,1.53,0);
+  var head=new THREE.Mesh(new THREE.SphereGeometry(0.2,14,12),mat(o.skin));head.position.y=1.78;
+  var hair=new THREE.Mesh(new THREE.SphereGeometry(0.215,14,10,0,Math.PI*2,0,Math.PI*0.55),mat(o.hair));hair.position.y=0.01;head.add(hair);
+  if(o.largo){var cola=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.42,0.12),mat(o.hair));cola.position.set(0,-0.14,-0.14);head.add(cola);}
+  var ojoG=new THREE.SphereGeometry(0.025,6,6),ojoM=new THREE.MeshBasicMaterial({color:0x1A1A1A});
+  var o1=new THREE.Mesh(ojoG,ojoM);o1.position.set(-0.07,0.02,0.185);head.add(o1);var o2=new THREE.Mesh(ojoG,ojoM);o2.position.set(0.07,0.02,0.185);head.add(o2);
+  [lL,lR,torso,aL,aR,head].forEach(function(m){body.add(m);});
+  var sombra=new THREE.Mesh(new THREE.CircleGeometry(0.45,16),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:0.28,depthWrite:false}));sombra.rotation.x=-Math.PI/2;sombra.position.y=0.03;g.add(sombra);
+  g.scale.setScalar(o.escala||1);scene.add(g);
+  return {g:g,body:body,lL:lL,lR:lR,aL:aL,aR:aR,head:head,torso:torso};
+}
+/* Brigadista: chaleco naranja y casco */
+var J=persona({skin:0xC89A74,shirt:0x2F3A44,pants:0x2B2F38,hair:0x2A1C12});
+var chal=new THREE.Mesh(new THREE.CylinderGeometry(0.255,0.29,0.6,10,1,true),mat(0xFF6B1A));chal.position.y=1.24;J.body.add(chal);
+[1.1,1.32].forEach(function(y){var b=new THREE.Mesh(new THREE.CylinderGeometry(0.262,0.292,0.05,10,1,true),mat(0xEEEEEE,{em:0xFFFFFF,ei:0.3}));b.position.y=y;J.body.add(b);});
+var casco=new THREE.Mesh(new THREE.SphereGeometry(0.235,14,8,0,Math.PI*2,0,Math.PI*0.5),mat(0xF2B705));casco.position.y=0.03;J.head.add(casco);
+J.g.position.set(0,0,10.5);
+
+var NPC={};
+(function(){
+  NPC.daniel=persona({skin:0xC99A72,shirt:0x2F6FB0,pants:0x3A3F4A,hair:0x1A120C,escala:0.7});
+  NPC.andres=persona({skin:0xD9A982,shirt:0x6A4CA0,pants:0x1F2A44,hair:0x3A2214,escala:1});
+  NPC.rosa=persona({skin:0xB98563,shirt:0xD7263D,pants:0x5A4632,hair:0x150E0A,largo:true,escala:0.97});
+  NPC.carmen=persona({skin:0xD2A47F,shirt:0x7FA38F,pants:0x6C6F75,hair:0xDADADA,largo:true,escala:0.93});
+  NPC.luis=persona({skin:0xC89A74,shirt:0x3B6E4E,pants:0x2B2F38,hair:0x111111,escala:1.02});
+  NPC.marta=persona({skin:0xC99A72,shirt:0xF29E9E,pants:0x3A3F4A,hair:0x2A1A10,largo:true,escala:0.96});
+  NPC.saqueo=persona({skin:0xB98563,shirt:0xB9B2A6,pants:0x4A3B2A,hair:0x6E6E6E,escala:1});
+  var palo=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.035,1.1,6),mat(0x6B4A2A));palo.position.set(0,-0.75,0.1);NPC.saqueo.aR.add(palo);
+  PERSONAS.forEach(function(p){NPC[p.id].g.position.set(p.pos[0],0,p.pos[1]);NPC[p.id].g.visible=false;});
+  var a=NPC.andres;a.lL.rotation.x=-1.45;a.lR.rotation.x=-1.3;a.body.position.y=-0.62;
+  var r=NPC.rosa;r.g.rotation.set(-Math.PI/2+0.35,0,-1.2);r.g.position.y=0.2;
+  var c=NPC.carmen;c.lL.rotation.x=-1.45;c.lR.rotation.x=-1.45;c.body.position.y=-0.62;c.g.rotation.y=1.2;
+  var mt=NPC.marta;mt.g.rotation.set(-Math.PI/2+0.2,0,0.6);mt.g.position.y=0.2;
+  NPC.saqueo.g.rotation.y=-1.6;
+})();
+var PARAMEDICOS=[];
+/* Camión de agua (escenario de la aglomeración) */
+caja(5,1.6,2.4,0x2F6FB0,16.5,1.6,16);caja(1.8,2,2.4,0xE6E6E6,19.6,1.4,16);
+var tanque=new THREE.Mesh(new THREE.CylinderGeometry(1,1,4.4,14),mat(0x9FC3DA));tanque.rotation.z=Math.PI/2;tanque.position.set(16.3,2.9,16);scene.add(tanque);
+[[15,14.8],[18,14.8],[15,17.2],[18,17.2]].forEach(function(a){var r=new THREE.Mesh(new THREE.CylinderGeometry(0.45,0.45,0.3,12),mat(0x222222));r.rotation.x=Math.PI/2;r.position.set(a[0],0.45,a[1]);scene.add(r);});
+colision(17.4,16,7.4,2.8);
+/* Multitud de la aglomeración y saqueadores (aparecen con los eventos) */
+var MULTITUD=[];
+for(var mi=0;mi<11;mi++){var cs=[[0x7A4B2A,0xC94F4F],[0xD9A982,0x4F7FC9],[0xB98563,0xE0B13A],[0xC89A74,0x5AA36B],[0xD2A47F,0xB06AB3],[0xC99A72,0x8C877C]][mi%6];
+  var mp=persona({skin:cs[0],shirt:cs[1],pants:0x2B2F38,hair:0x1A1A1A,escala:0.92+Math.random()*0.1});mp.g.visible=false;mp.ang=mi/11*Math.PI*2;mp.rad=0.9+Math.random()*0.8;MULTITUD.push(mp);}
+var SAQUEADORES=[];
+for(var si=0;si<3;si++){var sq=persona({skin:[0xB98563,0xC89A74,0xD2A47F][si],shirt:0x1E1E22,pants:0x2B2B30,hair:0x111111});
+  var capucha=new THREE.Mesh(new THREE.SphereGeometry(0.235,12,8,0,Math.PI*2,0,Math.PI*0.6),mat(0x1E1E22));capucha.position.set(0,0.02,-0.02);sq.head.add(capucha);
+  var cajaM=new THREE.Mesh(new THREE.BoxGeometry(0.55,0.4,0.4),mat(0xB08A5A));cajaM.position.set(0,1.25,0.35);cajaM.visible=false;sq.body.add(cajaM);sq.caja=cajaM;
+  sq.g.visible=false;sq.fase=si;sq.obj={x:19,z:-9};SAQUEADORES.push(sq);}
+/* Vecinos en pánico */
+var VECINOS=[];
+[[0x7A4B2A,0xC94F4F,0x1F2A44,0x1A1A1A],[0xD9A982,0x4F7FC9,0x333333,0x5A3A1A],[0xB98563,0xE0B13A,0x2B2F38,0x111111],[0xC89A74,0x5AA36B,0x3A3F4A,0x6B4A2A],[0xD2A47F,0xB06AB3,0x2B2F38,0x2A1C12]].forEach(function(c,i){
+  var v=persona({skin:c[0],shirt:c[1],pants:c[2],hair:c[3],escala:0.95});v.g.position.set(-16+i*8,0,8+(i%2)*4);v.obj={x:v.g.position.x,z:v.g.position.z};v.walk=Math.random()*6;
+  v.aL.rotation.set(-2.7,0,0.3);v.aR.rotation.set(-2.7,0,-0.3);VECINOS.push(v);});
+
+/* ============ ANIMALES ============ */
+function perro(color,esc){
+  var g=new THREE.Group(),cm=mat(color),dark=mat(0x2A1E16);
+  var cuerpo=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.32,0.75),cm);cuerpo.position.y=0.5;g.add(cuerpo);
+  var cab=new THREE.Group();cab.position.set(0,0.72,0.42);g.add(cab);
+  cab.add(new THREE.Mesh(new THREE.BoxGeometry(0.3,0.28,0.3),cm));
+  var hoc=new THREE.Mesh(new THREE.BoxGeometry(0.16,0.13,0.18),cm);hoc.position.set(0,-0.05,0.2);cab.add(hoc);
+  var nariz=new THREE.Mesh(new THREE.BoxGeometry(0.07,0.05,0.04),dark);nariz.position.set(0,-0.01,0.3);cab.add(nariz);
+  [-0.11,0.11].forEach(function(x){var o=new THREE.Mesh(new THREE.BoxGeometry(0.08,0.16,0.04),dark);o.position.set(x,0.14,-0.04);o.rotation.z=x>0?-0.3:0.3;cab.add(o);
+    var ojo=new THREE.Mesh(new THREE.SphereGeometry(0.025,6,6),new THREE.MeshBasicMaterial({color:0x111111}));ojo.position.set(x*0.7,0.05,0.16);cab.add(ojo);});
+  var patas=[];[[-0.11,0.28],[0.11,0.28],[-0.11,-0.28],[0.11,-0.28]].forEach(function(a){var pg=new THREE.CylinderGeometry(0.05,0.045,0.38,6);pg.translate(0,-0.19,0);var pt=new THREE.Mesh(pg,cm);pt.position.set(a[0],0.38,a[1]);g.add(pt);patas.push(pt);});
+  var colaG=new THREE.CylinderGeometry(0.03,0.02,0.35,5);colaG.translate(0,0.17,0);var cola=new THREE.Mesh(colaG,cm);cola.position.set(0,0.62,-0.37);cola.rotation.x=-0.7;g.add(cola);
+  g.scale.setScalar(esc||1);scene.add(g);return {g:g,cab:cab,cola:cola,patas:patas,tipo:"perro"};
+}
+function gato(color,esc){
+  var g=new THREE.Group(),cm=mat(color);
+  var cuerpo=new THREE.Mesh(new THREE.BoxGeometry(0.2,0.2,0.45),cm);cuerpo.position.y=0.3;g.add(cuerpo);
+  var cab=new THREE.Group();cab.position.set(0,0.46,0.25);g.add(cab);cab.add(new THREE.Mesh(new THREE.SphereGeometry(0.13,10,8),cm));
+  [-0.07,0.07].forEach(function(x){var o=new THREE.Mesh(new THREE.ConeGeometry(0.045,0.1,4),cm);o.position.set(x,0.13,0);cab.add(o);
+    var ojo=new THREE.Mesh(new THREE.SphereGeometry(0.022,6,6),new THREE.MeshBasicMaterial({color:0x9ACD32}));ojo.position.set(x*0.7,0.02,0.11);cab.add(ojo);});
+  var patas=[];[[-0.06,0.16],[0.06,0.16],[-0.06,-0.16],[0.06,-0.16]].forEach(function(a){var pg=new THREE.CylinderGeometry(0.03,0.028,0.22,5);pg.translate(0,-0.11,0);var pt=new THREE.Mesh(pg,cm);pt.position.set(a[0],0.22,a[1]);g.add(pt);patas.push(pt);});
+  var colaG=new THREE.CylinderGeometry(0.022,0.018,0.42,5);colaG.translate(0,0.21,0);var cola=new THREE.Mesh(colaG,cm);cola.position.set(0,0.35,-0.22);cola.rotation.x=-0.35;g.add(cola);
+  g.scale.setScalar(esc||1);scene.add(g);return {g:g,cab:cab,cola:cola,patas:patas,tipo:"gato"};
+}
+var ANIM={};
+ANIM.rocky=perro(0x3A2A1E,1.05);ANIM.rocky.g.position.set(4.2,0,-0.9);ANIM.rocky.g.rotation.y=0.6;
+ANIM.pelusa=gato(0xF0F0F0,1);ANIM.pelusa.g.position.set(-15.9,0,7.6);
+var ERRANTES=[];
+[[0xC68642,"perro",[-20,14]],[0x2B2B2B,"perro",[14,10]],[0xE8913A,"gato",[-6,8]],[0x8A8A8A,"gato",[8,-12]],[0xD9C9A8,"perro",[-8,-12]]].forEach(function(a){
+  var an=a[1]==="perro"?perro(a[0],0.9):gato(a[0],1);an.g.position.set(a[2][0],0,a[2][1]);an.obj={x:a[2][0],z:a[2][1]};an.vel=a[1]==="perro"?3.4:4.4;ERRANTES.push(an);});
+function nuevoObjetivo(an){an.obj={x:(Math.random()-0.5)*44,z:-14+Math.random()*30};}
+
+/* Etiquetas, burbujas y tarjetas de triage flotantes */
+function burbuja(){
+  var cv=document.createElement("canvas");cv.width=512;cv.height=128;var c=cv.getContext("2d");var tex=new THREE.CanvasTexture(cv);
+  var sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,depthTest:false,transparent:true}));sp.scale.set(2.2,0.55,1);sp.renderOrder=11;scene.add(sp);
+  return {sp:sp,set:function(t,fondo,color){c.clearRect(0,0,512,128);c.font="800 50px 'Barlow Condensed','Arial Narrow',sans-serif";var w=Math.min(480,c.measureText(t).width+56),x=256-w/2;
+    c.fillStyle="#1F2328";c.fillRect(x+6,14,w,84);c.fillStyle=fondo||"#FFFDF7";c.fillRect(x,8,w,84);c.beginPath();c.moveTo(240,92);c.lineTo(256,120);c.lineTo(272,92);c.fill();
+    c.fillStyle=color||"#D7263D";c.textAlign="center";c.textBaseline="middle";c.fillText(t,256,52);tex.needsUpdate=true;}};
+}
+function etiqueta(){
+  var cv=document.createElement("canvas");cv.width=512;cv.height=96;var c=cv.getContext("2d");var tex=new THREE.CanvasTexture(cv);
+  var sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,depthTest:false,transparent:true}));sp.scale.set(2.5,0.47,1);sp.renderOrder=10;scene.add(sp);
+  return {sp:sp,set:function(t,tri){c.clearRect(0,0,512,96);c.fillStyle=tri?COLOR_TRI[tri]:"#F1E9D6";c.beginPath();c.moveTo(40,12);c.lineTo(450,12);c.lineTo(472,34);c.lineTo(472,84);c.lineTo(40,84);c.fill();
+    c.strokeStyle="#1F2328";c.lineWidth=4;c.stroke();c.fillStyle="#1F2328";c.beginPath();c.arc(70,48,9,0,7);c.fill();
+    c.fillStyle=tri&&tri!=="A"?"#FFFFFF":"#1F2328";c.font="800 42px 'Barlow Condensed','Arial Narrow',sans-serif";c.textAlign="center";c.textBaseline="middle";c.fillText(t,270,50);tex.needsUpdate=true;}};
+}
+PERSONAS.forEach(function(p){var n=NPC[p.id];n.label=etiqueta();n.label.set(p.nombre+" · "+p.edad+" años");n.label.sp.visible=false;n.bub=burbuja();n.bub.sp.visible=false;n.bubI=0;n.bubT=Math.random()*2;});
+VECINOS.forEach(function(v){v.bub=burbuja();v.bubT=Math.random()*3;v.on=false;});
+[ANIM.rocky,ANIM.pelusa].concat(ERRANTES).forEach(function(a){a.bub=burbuja();a.bubT=Math.random()*3;a.on=false;});
+
+/* Lágrimas */
+var LAG=[],lagGeo=new THREE.SphereGeometry(0.035,5,4),lagMat=new THREE.MeshBasicMaterial({color:0x7FB9E6});
+for(var li=0;li<70;li++){var lg=new THREE.Mesh(lagGeo,lagMat);lg.visible=false;lg.userData={};scene.add(lg);LAG.push(lg);}
+var lagI=0,tmpV=new THREE.Vector3();
+function lagrima(n){var lg=LAG[lagI++%LAG.length];n.head.getWorldPosition(tmpV);lg.position.set(tmpV.x+(Math.random()-0.5)*0.15,tmpV.y,tmpV.z+(Math.random()-0.5)*0.15);
+  lg.userData={vy:0.4,vx:(Math.random()-0.5)*0.6,vz:(Math.random()-0.5)*0.6,life:1};lg.visible=true;}
+/* Escombro que cae en las réplicas */
+var CAIDAS=[];
+function soltarEscombro(){
+  var ed=[[-12,-17.4],[9,-17.4],[-24,-17.4],[21,-17.4],[22,-6],[22,10]][Math.floor(Math.random()*6)];
+  for(var i=0;i<5;i++){var s=0.3+Math.random()*0.5;var m=new THREE.Mesh(new THREE.BoxGeometry(s,s*0.6,s),mat(0x9C9284));
+    m.position.set(ed[0]+(Math.random()-0.5)*6,8+Math.random()*4,ed[1]+Math.random()*1.5);m.userData={vy:0,rx:Math.random()*4};scene.add(m);CAIDAS.push(m);}
+}
+/* ============ ZONA PAP POR EDADES: PERSONAJES ============ */
+var NPE={hijos:[]};
+(function(){
+  caja(1.9,0.45,0.6,0x6B4A2A,-8.8,0.22,23.9);colision(-8.8,23.9,1.9,0.7);
+  var pa=persona({skin:0xC89A74,shirt:0x5A6E8C,pants:0x2B2F38,hair:0x1A1A1A});pa.g.position.set(-8.7,0,19.3);pa.g.rotation.y=0.5;pa.aR.rotation.set(-2.6,0,-0.3);pa.g.visible=false;NPE.papa=pa;colision(-8.7,19.3,0.8,0.8);
+  var m=persona({skin:0xD9A982,shirt:0xD6453A,pants:0x2F5FA0,hair:0x2A1A10,escala:0.6});m.g.position.set(-8.15,0,19.75);m.g.rotation.y=-2.4;m.aL.rotation.set(-1.3,0,0.5);m.aR.rotation.set(-1.3,0,-0.5);NPE.mateo=m;
+  var v=persona({skin:0xB98563,shirt:0x6A4CA0,pants:0x1F2A44,hair:0x150E0A,largo:true,escala:0.94});v.g.position.set(2.7,0,18.4);v.g.rotation.y=-0.6;v.aR.rotation.set(-1.45,0,0.1);
+  var cel=new THREE.Mesh(new THREE.BoxGeometry(0.1,0.18,0.02),mat(0x111111,{em:0x7FB8FF,ei:0.9}));cel.position.set(0,-0.66,0.02);v.aR.add(cel);NPE.valentina=v;
+  var l=persona({skin:0xCC9C78,shirt:0x2E8C8A,pants:0x3A3F4A,hair:0x3A2214,largo:true,escala:0.98});l.g.position.set(2.2,0,23.6);l.lL.rotation.x=-1.45;l.lR.rotation.x=-1.45;l.body.position.y=-0.62;l.g.rotation.y=-1.0;l.aL.rotation.set(-0.5,0,0.2);l.aR.rotation.set(-0.5,0,-0.2);NPE.lucia=l;
+  [[3.2,24.5],[3.5,23.7]].forEach(function(a){var k=persona({skin:0xD9A982,shirt:0xF2B705,pants:0x3A3F4A,hair:0x2A1A10,escala:0.5});k.g.position.set(a[0],0.06,a[1]);k.g.rotation.set(-Math.PI/2,0,1.3);k.g.visible=false;NPE.hijos.push(k);});
+  var e=persona({skin:0xD2A47F,shirt:0x9FB3C8,pants:0x9FB3C8,hair:0xE6E6E6,escala:0.95});e.g.position.set(-8.8,0.42,23.9);e.lL.rotation.x=-1.45;e.lR.rotation.x=-1.45;e.body.position.y=-0.62;e.g.rotation.y=Math.PI*0.85;NPE.ernesto=e;
+  EDADES.forEach(function(p){var n=NPE[p.id];n.g.visible=false;n.label=etiqueta();n.label.set(p.nombre+" · "+p.edad+" años");n.label.sp.visible=false;n.bub=burbuja();n.bub.sp.visible=false;n.bubI=0;n.bubT=Math.random()*2;
+    if(p.id!=="ernesto")colision(n.g.position.x,n.g.position.z,0.8,0.8);});
+  cartel("ZONA PAP POR EDADES",-3,5.5,21,4.2,"#2F6FB0","#FFFFFF");
+})();
+function papE(id){if(!S.pap[id])S.pap[id]={resp:[]};return S.pap[id];}
+function doneE(id){return !!(S.pap[id]&&S.pap[id].done);}
+function visibleE(id){return S.reloj>=EMAP[id].aparece||PERSONAS.every(function(q){return S.done[q.id];});}
+var ALT_E={mateo:1.15,valentina:2.05,lucia:1.45,ernesto:1.95};
+function marcarE(id){var n=NPE[id];n.label.set(EMAP[id].nombre+" · PAP ✓","V");n.bub.sp.visible=false;
+  if(id==="lucia"){n.head.rotation.x=0;n.aL.rotation.set(-1.0,0,0.3);}if(id==="mateo"){n.aL.rotation.set(0,0,0.2);n.aR.rotation.set(-1.4,0,-0.2);}if(id==="valentina")n.head.rotation.y=0;}
+function edadesFrame(t,dt,jp,best){
+  EDADES.forEach(function(p){var n=NPE[p.id];
+    if(!n.g.visible){if(jugando&&visibleE(p.id)){n.g.visible=true;n.label.sp.visible=true;n.bub.sp.visible=!doneE(p.id);
+        if(p.id==="mateo")NPE.papa.g.visible=true;if(p.id==="lucia")NPE.hijos.forEach(function(k){k.g.visible=true;});
+        if(!S.radioVisto["e_"+p.id]){S.radioVisto["e_"+p.id]=true;radio(p.radio);}actualizarVics();}return;}
+    var d=doneE(p.id),np=n.g.position,hh=ALT_E[p.id];
+    if(!d){
+      if(p.id==="mateo")n.body.position.x=Math.sin(t*25)*0.012;
+      else if(p.id==="valentina"){n.head.rotation.y=Math.sin(t*0.7)*0.5;n.body.position.y=Math.abs(Math.sin(t*6))*0.02;}
+      else if(p.id==="lucia")n.head.rotation.x=0.35;
+      else n.body.rotation.x=Math.sin(t*1.3)*0.04;
+      n.lagT=(n.lagT||0)+dt;if(n.lagT>(p.id==="lucia"?1.4:0.35)){n.lagT=0;lagrima(n);}
+    }
+    n.label.sp.position.set(np.x,hh+0.45,np.z);
+    n.bubT-=dt;if(n.bubT<=0){n.bubT=2.6;n.bubI=(n.bubI+1)%p.grito.length;if(!d)n.bub.set(p.grito[n.bubI],"#FFFDF7","#2F6FB0");}
+    n.bub.sp.visible=!d;n.bub.sp.position.set(np.x,hh+1.05+Math.sin(t*4)*0.05,np.z);
+    var dist=Math.hypot(np.x-jp.x,np.z-jp.z);if(!paused&&!d&&dist<best){best=dist;cercano=p.id;}
+  });
+  if(NPE.papa.g.visible&&!doneE("mateo"))NPE.papa.aR.rotation.set(-2.6+Math.sin(t*2)*0.2,0,-0.3);
+  return best;
+}
+function chipsEdades(){var h="";EDADES.forEach(function(p){if(!NPE[p.id].g.visible)return;var d=doneE(p.id);
+  h+='<div class="vt E" data-e="'+p.id+'"><span class="nm">'+esc(p.nombre)+'</span>'+(d?'✓':'<span class="arr">↑</span><span class="tpap">PAP</span>')+'</div>';});return h;}
+function hudEdades(fx,fz){EDADES.forEach(function(p){if(doneE(p.id))return;var el=document.querySelector('.vt[data-e="'+p.id+'"]');if(!el)return;
+  var n=NPE[p.id],dx=n.g.position.x-J.g.position.x,dz=n.g.position.z-J.g.position.z;el.querySelector(".arr").style.transform="rotate("+Math.atan2(fx*dz-fz*dx,fx*dx+fz*dz)+"rad)";});}
+function etiquetaHablar(id){if(EMAP[id])return ((S.pap[id]&&S.pap[id].inicio)?"CONTINUAR PAP CON ":"DAR PAP A ")+EMAP[id].nombre.toUpperCase();
+  return (enAtencion(id)?"CONTINUAR CON ":"ATENDER A ")+PMAP[id].nombre.toUpperCase();}
+function atender(id){if(EMAP[id])abrirPAP(id);else abrirDialogo(id);}
+
+/* ============ CONTROLES ============ */
+var keys={},joyV={x:0,y:0},camYaw=0,camPitch=0.45,paused=true,cercano=null;
+window.addEventListener("keydown",function(e){
+  if(e.target&&(e.target.tagName==="INPUT"||e.target.tagName==="TEXTAREA"))return;
+  keys[e.key.toLowerCase()]=true;
+  if((e.key==="e"||e.key==="E")&&!paused&&cercano)atender(cercano);
+});
+window.addEventListener("keyup",function(e){keys[e.key.toLowerCase()]=false;});
+(function(){var joy=$("joy"),knob=$("knob"),id=null,cx=0,cy=0,R=46;
+  joy.addEventListener("pointerdown",function(e){id=e.pointerId;var r=joy.getBoundingClientRect();cx=r.left+r.width/2;cy=r.top+r.height/2;try{joy.setPointerCapture(id);}catch(_){}mover(e);e.preventDefault();});
+  joy.addEventListener("pointermove",function(e){if(e.pointerId===id)mover(e);});
+  function fin(e){if(e.pointerId!==id)return;id=null;joyV.x=0;joyV.y=0;knob.style.transform="";}
+  joy.addEventListener("pointerup",fin);joy.addEventListener("pointercancel",fin);
+  function mover(e){var dx=e.clientX-cx,dy=e.clientY-cy,d=Math.hypot(dx,dy);if(d>R){dx*=R/d;dy*=R/d;}knob.style.transform="translate("+dx+"px,"+dy+"px)";joyV.x=dx/R;joyV.y=dy/R;}})();
+(function(){var id=null,lx=0,ly=0;
+  canvas.addEventListener("pointerdown",function(e){id=e.pointerId;lx=e.clientX;ly=e.clientY;try{canvas.setPointerCapture(id);}catch(_){}});
+  canvas.addEventListener("pointermove",function(e){if(e.pointerId!==id)return;camYaw-=(e.clientX-lx)*0.0065;camPitch=Math.max(0.15,Math.min(0.95,camPitch+(e.clientY-ly)*0.004));lx=e.clientX;ly=e.clientY;});
+  function fin(e){if(e.pointerId===id)id=null;}canvas.addEventListener("pointerup",fin);canvas.addEventListener("pointercancel",fin);})();
+function resolverColision(p){var r=0.45;
+  for(var i=0;i<COL.length;i++){var c=COL[i];if(p.x>c.x0-r&&p.x<c.x1+r&&p.z>c.z0-r&&p.z<c.z1+r){var dl=p.x-(c.x0-r),dr=(c.x1+r)-p.x,dt=p.z-(c.z0-r),db=(c.z1+r)-p.z,m=Math.min(dl,dr,dt,db);
+    if(m===dl)p.x=c.x0-r;else if(m===dr)p.x=c.x1+r;else if(m===dt)p.z=c.z0-r;else p.z=c.z1+r;}}
+  p.x=Math.max(-27,Math.min(21.5,p.x));p.z=Math.max(-17.5,Math.min(26,p.z));}
+
+/* ============ RADIO ============ */
+function radio(txt){var r=$("radio"),d=document.createElement("div");d.className="rmsg";d.innerHTML="<b>RADIO "+mmss(S.reloj)+"</b>"+esc(txt);r.appendChild(d);
+  while(r.children.length>(isCoarse?2:3))r.removeChild(r.firstChild);setTimeout(function(){if(d.parentNode)d.style.opacity="0.55";},9000);}
+
+/* ============ RÉPLICAS ============ */
+var temblor=0;
+function interrumpir(){var st={dlg:!$("dlg").hidden,mini:!!mini,pap:dlgModo==="pap",grab:!!(rec&&rec.state==="recording")};if(st.dlg)$("dlg").hidden=true;if(st.mini)pararMini();if(st.grab)pararGrabacion(true);paused=true;keys={};joyV.x=0;joyV.y=0;return st;}
+function reanudar(st){
+  if(st.dlg){$("dlg").hidden=false;if(st.pap){renderPAP();if(st.grab)toast("La interrupción detuvo la grabación: vuelve a grabar.");}else if(st.mini){render();toast("La interrupción detuvo la acción: vuelve a comenzarla.");}}
+  else if($("end").hidden&&$("guia").hidden&&$("teacher").hidden&&$("intro").hidden&&$("rep").hidden&&$("est").hidden&&$("triv").hidden&&$("manual").hidden)paused=false;
+}
+function hayInterrupcion(){return !$("manual").hidden||!$("guia").hidden||!$("rep").hidden||!$("est").hidden||!$("triv").hidden||!$("teacher").hidden||!$("end").hidden||!$("intro").hidden;}
+function rnd(a,b){return a+Math.random()*(b-a);}
+function crearAgenda(){
+  var ag={replicas:REPLICAS_VENT.map(function(v){return Math.round(rnd(v[0],v[1]));}),saqueo:Math.round(rnd(95,135)),aglomeracion:Math.round(rnd(175,215)),estudios:[]};
+  var vent=[[20,35],[70,95],[130,155],[185,210],[240,265]];
+  ESTUDIOS.forEach(function(e,i){var t=Math.round(rnd(vent[i][0],vent[i][1]));ag.estudios.push({t:t,trivia:t+Math.round(rnd(25,55))});});
+  return ag;
+}
+function procesarAgenda(){
+  if(hayInterrupcion())return;
+  var ag=S.agenda,r=nDone()===TOTAL_CASOS?Infinity:S.reloj;
+  for(var i=0;i<ag.replicas.length;i++){if(r>=ag.replicas[i]&&!S.replicas[i]){lanzarReplica(i);return;}}
+  if(r>=ag.saqueo&&S.spawn.saqueo==null){S.spawn.saqueo=r;iniciarSaqueo();return;}
+  if(r>=ag.aglomeracion&&S.spawn.marta==null){S.spawn.marta=r;iniciarAglomeracion();return;}
+  for(var j=0;j<ag.estudios.length;j++){var e=ag.estudios[j];
+    if(r>=e.t&&!S.estudio[j]){mostrarEstudio(j);return;}
+    if(S.estudio[j]&&r>=e.trivia&&!S.trivia[j]){mostrarTrivia(j);return;}}
+}
+function agendaPendiente(){var ag=S.agenda;if(!ag)return false;for(var i=0;i<ag.replicas.length;i++)if(!S.replicas[i])return true;for(var j=0;j<ag.estudios.length;j++)if(!S.estudio[j]||!S.trivia[j])return true;return false;}
+function iniciarSaqueo(){SAQUEADORES.forEach(function(s){s.g.visible=true;s.g.position.set(-20+s.fase*2,0,-3+s.fase);});guardar();}
+function iniciarAglomeracion(){MULTITUD.forEach(function(m){m.g.visible=true;m.g.position.set(12.6+Math.cos(m.ang)*6,0,13.2+Math.sin(m.ang)*6);});guardar();}
+function lanzarReplica(i){
+  temblor=4.2; $("shake").classList.add("on"); soltarEscombro();
+  AVES.forEach(function(a){a.userData.vuela=true;a.userData.vel.set((Math.random()-0.5)*6,4+Math.random()*3,(Math.random()-0.5)*6);});
+  POLVO.forEach(function(sp){sp.material.opacity=0.75;});
+  var st=interrumpir(); var ops=shuffle(REP_OPS), t0=performance.now(), resp=false;
+  $("repBox").innerHTML='<h3>Todo se mueve. ¿Qué haces?</h3><div class="opts">'+ops.map(function(o,k){return '<button class="opt" data-r="'+k+'">'+esc(o.t)+'</button>';}).join("")+'</div>';
+  function cerrar(ok,txt){if(resp)return;resp=true;clearInterval(iv);S.replicas[i]={ok:ok,pts:ok?2:0};guardar();
+    $("repBox").innerHTML='<div class="fb '+(ok?"p3":"p0")+'"><b>'+(ok?"+2 puntos":"0 puntos")+'</b>'+esc(txt)+'</div>';
+    setTimeout(function(){$("rep").hidden=true;$("shake").classList.remove("on");reanudar(st);},1700);}
+  $("repBox").querySelectorAll("[data-r]").forEach(function(b){b.addEventListener("click",function(){var o=ops[+b.getAttribute("data-r")];
+    cerrar(o.ok,o.ok?"Correcto: agáchate, cúbrete y sujétate, lejos de fachadas, postes y vidrios.":"Durante la réplica no se corre hacia los edificios ni se queda uno junto a postes: agáchate, cúbrete y sujétate en un lugar abierto.");});});
+  var iv=setInterval(function(){var q=4-Math.floor((performance.now()-t0)/1000);$("repT").textContent=Math.max(0,q);if(q<=0)cerrar(false,"Se acabó el tiempo. En una réplica hay que reaccionar de inmediato: agáchate, cúbrete y sujétate.");},150);
+  $("repT").textContent="4"; $("rep").hidden=false;
+  radio("Réplica sentida en toda la zona. Revisen fachadas y postes.");
+}
+
+/* ============ BUCLE ============ */
+var clock=new THREE.Clock(),walkT=0,dlgId=null,jugando=false,guardarT=0,aviso={},cableT=0;
+function resize(){var w=window.innerWidth,hh=window.innerHeight;renderer.setSize(w,hh,false);camera.aspect=w/hh;camera.updateProjectionMatrix();}
+window.addEventListener("resize",resize);resize();
+function visible(id){var p=PMAP[id];if(S.spawn[id]!=null)return S.reloj>=S.spawn[id];return p.aparece!=null&&S.reloj>=p.aparece;}
+function enAtencion(id){return !!(S.res[id]&&S.res[id].inicio);}
+function colorEstado(e){return e>=70?"#2E933C":e>=45?"#F2B705":e>=20?"#FF6B1A":"#D7263D";}
+function actualizarVics(){
+  var h="";PERSONAS.forEach(function(p){if(!visible(p.id))return;var r=S.res[p.id]||{},tri=r.triage?r.triage.id:"",d=S.done[p.id];
+    h+='<div class="vt '+tri+'" data-id="'+p.id+'"><span class="nm">'+esc(p.nombre)+'</span>'+(d?'✓':'<span class="arr">↑</span><span class="mb"><i></i></span>')+'</div>';});
+  h+=chipsEdades();$("vics").innerHTML=h;$("bFin").hidden=nDone()<TOTAL_CASOS;
+}
+function actualizarHUD(){
+  $("reloj").textContent="T+ "+mmss(S.reloj);
+  var fx=-Math.sin(camYaw),fz=-Math.cos(camYaw);
+  PERSONAS.forEach(function(p){if(S.done[p.id]||!visible(p.id))return;var el=document.querySelector('.vt[data-id="'+p.id+'"]');if(!el)return;
+    var n=NPC[p.id],dx=n.g.position.x-J.g.position.x,dz=n.g.position.z-J.g.position.z;
+    el.querySelector(".arr").style.transform="rotate("+Math.atan2(fx*dz-fz*dx,fx*dx+fz*dz)+"rad)";
+    var e=S.estado[p.id],b=el.querySelector(".mb i");b.style.width=e+"%";b.style.background=colorEstado(e);el.classList.toggle("alerta",e<30&&!enAtencion(p.id));});
+  hudEdades(fx,fz);
+}
+function moverHacia(g,obj,vel,dt){var dx=obj.x-g.position.x,dz=obj.z-g.position.z,d=Math.hypot(dx,dz);if(d<0.25)return true;var st=Math.min(d,vel*dt);g.position.x+=dx/d*st;g.position.z+=dz/d*st;
+  var tg=Math.atan2(dx,dz);g.rotation.y+=Math.atan2(Math.sin(tg-g.rotation.y),Math.cos(tg-g.rotation.y))*Math.min(1,dt*8);return false;}
+function patas(a,t,on){var s=on?Math.sin(t*14)*0.5:0;a.patas[0].rotation.x=s;a.patas[3].rotation.x=s;a.patas[1].rotation.x=-s;a.patas[2].rotation.x=-s;}
+function caminar(n,t,on){var s=on?Math.sin(t*9)*0.5:0;n.lL.rotation.x=s;n.lR.rotation.x=-s;}
+
+function loop(){
+  requestAnimationFrame(loop);
+  var dt=Math.min(clock.getDelta(),0.05),t=clock.elapsedTime;
+  /* reloj de juego y eventos */
+  if(jugando){
+    S.reloj+=dt;
+    PERSONAS.forEach(function(p){if(visible(p.id)&&!S.radioVisto[p.id]){S.radioVisto[p.id]=true;NPC[p.id].g.visible=true;NPC[p.id].label.sp.visible=true;NPC[p.id].bub.sp.visible=true;if(!(p.aparece===0))radio(p.radio);actualizarVics();}});
+    procesarAgenda();
+    if(nDone()===TOTAL_CASOS&&!S.vistoFin&&!agendaPendiente()&&!hayInterrupcion()&&$("dlg").hidden){S.vistoFin=true;guardar();mostrarFin();}
+    PERSONAS.forEach(function(p){if(!visible(p.id)||S.done[p.id]||enAtencion(p.id))return;
+      S.estado[p.id]=Math.max(0,S.estado[p.id]-p.decae*dt*(paused?0.3:1));
+      if(S.estado[p.id]<30&&!aviso[p.id]){aviso[p.id]=true;radio(p.nombre+" se está agravando. Necesita atención ya.");}});
+    actualizarHUD();guardarT+=dt;if(guardarT>2){guardarT=0;guardar();}
+  }
+  /* jugador */
+  var ix=0,iz=0;
+  if(!paused){if(keys["w"]||keys["arrowup"])iz-=1;if(keys["s"]||keys["arrowdown"])iz+=1;if(keys["a"]||keys["arrowleft"])ix-=1;if(keys["d"]||keys["arrowright"])ix+=1;ix+=joyV.x;iz+=joyV.y;}
+  var mag=Math.min(1,Math.hypot(ix,iz)),corre=keys["shift"]?1.35:1;
+  if(mag>0.08){var s=Math.sin(camYaw),c=Math.cos(camYaw),wx=ix*c+iz*s,wz=-ix*s+iz*c,l=Math.hypot(wx,wz)||1,p=J.g.position;
+    p.x+=wx/l*mag*6*corre*dt;p.z+=wz/l*mag*6*corre*dt;resolverColision(p);
+    var tg=Math.atan2(wx,wz),cu=J.g.rotation.y;J.g.rotation.y=cu+Math.atan2(Math.sin(tg-cu),Math.cos(tg-cu))*Math.min(1,dt*12);walkT+=dt*9*mag*corre;}else mag=0;
+  var sw=mag>0?Math.sin(walkT)*0.55:0;J.lL.rotation.x=sw;J.lR.rotation.x=-sw;J.aL.rotation.x=-sw*0.8;J.aR.rotation.x=sw*0.8;J.body.position.y=mag>0?Math.abs(Math.sin(walkT))*0.05:0;
+  /* cable con corriente */
+  var jp=J.g.position;
+  if(jugando&&!paused&&Math.hypot(jp.x-CABLE.x,jp.z-CABLE.z)<CABLE.r){cableT-=dt;if(cableT<=0){cableT=4;if(S.penal<3){S.penal++;guardar();}toast("¡Peligro! Entraste a la zona del cable con corriente: −1 punto.");}
+    var dx0=jp.x-CABLE.x,dz0=jp.z-CABLE.z,d0=Math.hypot(dx0,dz0)||1;jp.x=CABLE.x+dx0/d0*(CABLE.r+0.05);jp.z=CABLE.z+dz0/d0*(CABLE.r+0.05);}
+  CHISPAS.forEach(function(cm){var u=cm.userData;if(!cm.visible&&Math.random()<dt*6){cm.visible=true;cm.position.set(CABLE.x,0.2,CABLE.z);u.vx=(Math.random()-0.5)*3;u.vy=1+Math.random()*2;u.vz=(Math.random()-0.5)*3;u.l=0.5;}
+    if(cm.visible){u.l-=dt;u.vy-=dt*8;cm.position.x+=u.vx*dt;cm.position.y+=u.vy*dt;cm.position.z+=u.vz*dt;if(u.l<=0||cm.position.y<0)cm.visible=false;}});
+  chispaLuz.intensity=Math.random()<0.3?2.2:0.2; aro.material.opacity=0.35+Math.abs(Math.sin(t*5))*0.4;
+  /* cámara con temblor */
+  var dist=7.2;
+  for(var dd=7.2;dd>2.2;dd-=0.25){var qx=jp.x+Math.sin(camYaw)*Math.cos(camPitch)*dd,qz=jp.z+Math.cos(camYaw)*Math.cos(camPitch)*dd,qy=1.6+Math.sin(camPitch)*dd,dentro=false;
+    for(var k=0;k<COL.length;k++){var cc=COL[k];if(cc.edif&&qy<12&&qx>cc.x0-0.3&&qx<cc.x1+0.3&&qz>cc.z0-0.3&&qz<cc.z1+0.3){dentro=true;break;}}dist=dd;if(!dentro)break;}
+  var sh=temblor>0?Math.min(1,temblor/1.5)*0.35:0;if(temblor>0){temblor-=dt;if(temblor<=0)POLVO.forEach(function(sp){sp.material.opacity=sp.userData.base;});}
+  camera.position.set(jp.x+Math.sin(camYaw)*Math.cos(camPitch)*dist+(Math.random()-0.5)*sh,1.6+Math.sin(camPitch)*dist+(Math.random()-0.5)*sh,jp.z+Math.cos(camYaw)*Math.cos(camPitch)*dist+(Math.random()-0.5)*sh);
+  camera.lookAt(jp.x,1.5,jp.z);
+  /* ambiente */
+  POLVO.forEach(function(sp){sp.position.x+=sp.userData.v*dt;if(sp.position.x>32)sp.position.x=-32;sp.position.y+=Math.sin(t+sp.position.x)*0.003;});
+  AVES.forEach(function(a){var u=a.userData;if(u.vuela){u.vel.y-=dt*0.6;a.position.addScaledVector(u.vel,dt);var f=Math.sin(t*30)*0.8;u.a1.rotation.z=f;u.a2.rotation.z=-f;
+      if(a.position.y>22||a.position.y<0.08){u.vuela=false;a.position.copy(u.base);}}else{a.position.y=0.08+Math.abs(Math.sin(t*3+u.base.x))*0.02;}});
+  for(var ci=CAIDAS.length-1;ci>=0;ci--){var m=CAIDAS[ci];if(m.position.y>m.geometry.parameters.height*0.5){m.userData.vy-=dt*14;m.position.y+=m.userData.vy*dt;m.rotation.x+=m.userData.rx*dt;}else CAIDAS.splice(ci,1);}
+  baliza.material.emissiveIntensity=Math.sin(t*8)>0?1.6:0.1;
+  /* víctimas: animaciones de crisis */
+  var D=NPC.daniel,A=NPC.andres,R=NPC.rosa,C=NPC.carmen,L=NPC.luis,tb=temblor>0?Math.sin(t*40)*0.03:0;
+  if(!S.done.daniel){D.aL.rotation.set(-2.3,0,0.4);D.aR.rotation.set(-1.4+Math.sin(t*2)*0.2,0,-0.3);D.body.position.y=Math.abs(Math.sin(t*8))*0.03+tb;D.g.rotation.y=Math.sin(t*0.6)*0.8;}
+  if(!S.done.andres){A.aL.rotation.set(-2.6,0,0.5);A.aR.rotation.set(-1.8+Math.sin(t*6)*0.5,0,-0.4);A.torso.rotation.x=Math.sin(t*10)*0.08+0.1;A.body.position.x=tb;}
+  if(!S.done.rosa){R.aR.rotation.set(-2.8+Math.sin(t*1.5)*0.2,0,-0.2);R.body.position.x=tb;}
+  if(!S.done.carmen){C.aL.rotation.set(-1.0,0,0.3);C.aR.rotation.set(-2.4,0,-0.4);C.body.position.x=Math.sin(t*30)*0.01+tb;}
+  if(!S.done.luis&&visible("luis")&&!enAtencion("luis")){var ph=Math.sin(t*1.4);L.g.position.x=8+ph*1.6;L.g.position.z=-16.6+Math.abs(Math.cos(t*1.4))*0.4;L.g.rotation.y=Math.PI+(Math.cos(t*1.4)>0?0.6:-0.6);caminar(L,t,true);L.aL.rotation.set(-2.6,0,0.3);L.aR.rotation.set(-1.2+Math.sin(t*9)*0.6,0,-0.3);}
+  var MT=NPC.marta,JG=NPC.saqueo;
+  if(!S.done.marta){MT.aL.rotation.set(-2.6+Math.sin(t*5)*0.4,0,0.4);MT.aR.rotation.set(-1.6,0,-0.4);MT.body.position.x=Math.sin(t*20)*0.02+tb;}
+  if(!S.done.saqueo&&visible("saqueo")){JG.aR.rotation.set(-2.6+Math.sin(t*6)*0.5,0,-0.2);JG.aL.rotation.set(-1.2,0,0.4);if(dlgId!=="saqueo"){JG.g.position.x=16.2+Math.sin(t*1.2)*0.6;caminar(JG,t,true);}}
+  var saqResuelto=!!(S.res.saqueo&&S.res.saqueo.escena)||!!S.done.saqueo;
+  SAQUEADORES.forEach(function(s){if(!s.g.visible)return;
+    if(saqResuelto){if(moverHacia(s.g,{x:-40,z:-4+s.fase},7,dt))s.g.visible=false;caminar(s,t*1.6,true);return;}
+    var llego=moverHacia(s.g,s.obj,4.8,dt);caminar(s,t*1.5,true);s.aL.rotation.set(s.caja.visible?-1.3:0,0,0.2);s.aR.rotation.set(s.caja.visible?-1.3:0,0,-0.2);
+    if(llego){s.caja.visible=!s.caja.visible;s.obj=s.caja.visible?{x:-26,z:-6+s.fase*2}:{x:17.4,z:[-9,-4.6,8][s.fase]};}});
+  var dispersa=!!(S.res.marta&&S.res.marta.accion)||!!S.done.marta;
+  MULTITUD.forEach(function(m,i){if(!m.g.visible)return;
+    if(dispersa){if(!m.suelto){m.suelto=true;m.obj={x:(Math.random()-0.5)*34,z:-10+Math.random()*24};}if(moverHacia(m.g,m.obj,3.5,dt))m.obj={x:(Math.random()-0.5)*34,z:-10+Math.random()*24};caminar(m,t,true);m.aL.rotation.set(0,0,0.2);m.aR.rotation.set(0,0,-0.2);return;}
+    var a=m.ang+Math.sin(t*1.5+i)*0.15,rr=m.rad+Math.sin(t*6+i)*0.25;moverHacia(m.g,{x:12.6+Math.cos(a)*rr,z:13.2+Math.sin(a)*rr},3.5,dt);
+    m.g.rotation.y=Math.atan2(12.6-m.g.position.x,13.2-m.g.position.z);m.aL.rotation.set(-1.6+Math.sin(t*8+i)*0.3,0,0.2);m.aR.rotation.set(-1.6+Math.cos(t*8+i)*0.3,0,-0.2);m.body.position.y=Math.abs(Math.sin(t*9+i))*0.04;});
+  /* rescatados caminando al puesto de atención */
+  PERSONAS.forEach(function(p){var n=NPC[p.id];if(n.destino){var llego=moverHacia(n.g,n.destino,p.id==="andres"?1.6:2.4,dt);caminar(n,t,!llego);if(llego){n.destino=null;n.g.rotation.y=Math.PI;}}});
+  PARAMEDICOS.forEach(function(pm){if(pm.destino){var ll=moverHacia(pm.g,pm.destino,4.5,dt);caminar(pm,t,!ll);if(ll){pm.destino=null;pm.lL.rotation.x=-1.5;pm.body.position.y=-0.4;pm.aR.rotation.set(-1.3,0,0);}}});
+  /* animales */
+  var Ro=ANIM.rocky,Pe=ANIM.pelusa;
+  if(!S.done.daniel){Ro.g.position.y=Math.abs(Math.sin(t*7))*0.08;Ro.cab.rotation.x=Math.sin(t*14)*0.15;Ro.cola.rotation.x=0.3;}
+  else{if(NPC.daniel.destino||Ro.sigue){Ro.sigue=true;var dtg={x:NPC.daniel.g.position.x+0.9,z:NPC.daniel.g.position.z+0.4};patas(Ro,t,!moverHacia(Ro.g,dtg,3,dt));}Ro.cola.rotation.z=Math.sin(t*12)*0.6;Ro.cola.rotation.x=-0.9;Ro.g.position.y=0;}
+  if(!S.done.carmen){Pe.g.rotation.y=Math.sin(t*2)*0.8;Pe.g.position.y=Math.abs(Math.sin(t*5))*0.04;}
+  else if(Pe.sigue!==false){var ptg={x:NPC.carmen.g.position.x-0.8,z:NPC.carmen.g.position.z+0.5};patas(Pe,t,!moverHacia(Pe.g,ptg,3.5,dt));}
+  ERRANTES.forEach(function(a){var v=temblor>0?a.vel*1.6:a.vel;if(moverHacia(a.g,a.obj,v,dt))nuevoObjetivo(a);patas(a,t,true);});
+  VECINOS.forEach(function(v){if(moverHacia(v.g,v.obj,temblor>0?5:3.2,dt))v.obj={x:(Math.random()-0.5)*36,z:-12+Math.random()*26};v.walk+=dt*11;var s2=Math.sin(v.walk)*0.6;v.lL.rotation.x=s2;v.lR.rotation.x=-s2;
+    if(Math.hypot(v.g.position.x-CABLE.x,v.g.position.z-CABLE.z)<CABLE.r+0.5)v.obj={x:0,z:4};});
+  /* lágrimas */
+  LAG.forEach(function(lg){if(!lg.visible)return;var u=lg.userData;u.life-=dt*1.3;u.vy-=dt*4;lg.position.x+=u.vx*dt;lg.position.z+=u.vz*dt;lg.position.y+=u.vy*dt;if(u.life<=0||lg.position.y<0.05)lg.visible=false;});
+  PERSONAS.forEach(function(p){if(S.done[p.id]||!visible(p.id))return;var n=NPC[p.id];n.lagT=(n.lagT||0)+dt;if(n.lagT>(p.id==="rosa"?0.6:0.2)){n.lagT=0;lagrima(n);}});
+  /* etiquetas, burbujas, cercanía */
+  cercano=null;var best=3.4;
+  PERSONAS.forEach(function(p){if(!visible(p.id))return;var n=NPC[p.id],np=n.g.position,hh=(p.id==="rosa"||p.id==="marta")?0.9:(p.id==="andres"||p.id==="carmen")?1.6:p.id==="daniel"?1.6:2.15;
+    if(S.done[p.id])hh=(p.id==="rosa"||p.id==="marta")?0.9:2.1;
+    n.label.sp.position.set(np.x,hh+0.45,np.z);
+    n.bubT-=dt;if(n.bubT<=0){n.bubT=2.3;n.bubI=(n.bubI+1)%p.grito.length;n.bub.set(p.grito[n.bubI]);}
+    n.bub.sp.visible=!S.done[p.id];n.bub.sp.position.set(np.x,hh+1.05+Math.sin(t*4)*0.05,np.z);
+    var d=Math.hypot(np.x-jp.x,np.z-jp.z);if(!paused&&!S.done[p.id]&&d<best){best=d;cercano=p.id;}});
+  MULTITUD.forEach(function(m,i){if(!m.bub){m.bub=burbuja();m.bubT=Math.random()*2;}m.bubT-=dt;if(m.bubT<=0){m.bubT=1.5+Math.random()*2;m.on=m.g.visible&&!dispersa&&!m.on&&i%3===0;if(m.on)m.bub.set(["¡Agua!","¡Empujen!","¡Yo primero!","¡Mi familia!"][i%4]);}
+    m.bub.sp.visible=!!m.on&&m.g.visible&&!dispersa;m.bub.sp.position.set(m.g.position.x,2.6,m.g.position.z);});
+  SAQUEADORES.forEach(function(s,i){if(!s.bub){s.bub=burbuja();s.bubT=i;}s.bubT-=dt;if(s.bubT<=0){s.bubT=2.5;s.on=s.g.visible&&!s.on;if(s.on)s.bub.set(["¡Rápido!","¡Agarra más!","¡Vámonos!"][i],"#1F2328","#F2B705");}
+    s.bub.sp.visible=!!s.on&&s.g.visible;s.bub.sp.position.set(s.g.position.x,2.6,s.g.position.z);});
+  VECINOS.forEach(function(v){v.bubT-=dt;if(v.bubT<=0){v.bubT=2+Math.random()*3;v.on=!v.on;if(v.on)v.bub.set(["¡Está temblando!","¡Ayuda!","¡Mi familia!","¡Salgan!","¿Dónde está mi hijo?"][Math.floor(Math.random()*5)]);}
+    v.bub.sp.visible=v.on;v.bub.sp.position.set(v.g.position.x,2.7,v.g.position.z);});
+  [ANIM.rocky,ANIM.pelusa].concat(ERRANTES).forEach(function(a){a.bubT-=dt;var act=!(a===ANIM.rocky&&S.done.daniel)&&!(a===ANIM.pelusa&&S.done.carmen);
+    if(a.bubT<=0){a.bubT=1.4+Math.random()*2.5;a.on=act&&!a.on;if(a.on)a.bub.set(a.tipo==="perro"?"¡Guau, guau!":"¡Miaaau!","#F1E9D6","#5E3B12");}
+    a.bub.sp.visible=!!a.on&&act;a.bub.sp.scale.set(1.6,0.4,1);a.bub.sp.position.set(a.g.position.x,a.g.position.y+(a.tipo==="perro"?1.5:1.1),a.g.position.z);});
+  best=edadesFrame(t,dt,jp,best);
+  var tbn=$("talk");if(cercano&&!paused){tbn.hidden=false;tbn.textContent=etiquetaHablar(cercano);}else tbn.hidden=true;
+  CARTELES.forEach(function(s){s.visible=camera.position.distanceTo(s.position)>6;});
+  renderer.render(scene,camera);
+}
+
+/* Al terminar: verdes y amarillos caminan al puesto; rojos esperan a los paramédicos */
+var PUESTO={daniel:[-5,20],andres:[-3,20.5],carmen:[-1,20],luis:[-4.5,22.5]};
+function finalizarVictima(id,inmediato){
+  var n=NPC[id],tri=(S.res[id].triage||{}).id;n.label.set(PMAP[id].nombre+" · "+(tri==="R"?"ROJO":tri==="A"?"AMARILLO":"VERDE"),tri);
+  n.aL.rotation.set(0,0,0.1);n.aR.rotation.set(0,0,-0.1);n.torso.rotation.x=0;n.body.position.set(0,0,0);
+  if(id==="saqueo"){n.aR.rotation.set(0,0,-0.1);n.label.set("Don Jorge · contenido","V");radio("Saqueo controlado: la policía tomó el reporte.");return;}
+  if(id==="marta"){var pm2=persona({skin:0xD2A47F,shirt:0xF5F5F5,pants:0x2F6FB0,hair:0x2A1A10});pm2.g.position.set(inmediato?13.6:9,0,inmediato?13.6:20);pm2.destino=inmediato?null:{x:13.6,z:13.6};if(inmediato){pm2.lL.rotation.x=-1.5;pm2.body.position.y=-0.4;}PARAMEDICOS.push(pm2);return;}
+  if(id==="rosa"){var pm=persona({skin:0xC89A74,shirt:0xF5F5F5,pants:0x2F6FB0,hair:0x1A1A1A});var cruz=new THREE.Mesh(new THREE.BoxGeometry(0.2,0.2,0.02),mat(0xD7263D));cruz.position.set(0,1.35,0.27);pm.body.add(cruz);
+    pm.g.position.set(inmediato?16.4:9,0,inmediato?4.4:20);pm.destino=inmediato?null:{x:16.4,z:4.4};if(inmediato){pm.lL.rotation.x=-1.5;pm.body.position.y=-0.4;}PARAMEDICOS.push(pm);return;}
+  n.lL.rotation.x=0;n.lR.rotation.x=0;
+  var d=PUESTO[id];if(inmediato){n.g.position.set(d[0],0,d[1]);n.g.rotation.y=Math.PI;if(id==="daniel")ANIM.rocky.g.position.set(d[0]+0.9,0,d[1]+0.4);if(id==="carmen")ANIM.pelusa.g.position.set(d[0]-0.8,0,d[1]+0.5);}
+  else n.destino={x:d[0],z:d[1]};
+  for(var i=COL.length-1;i>=0;i--){if(COL[i].vict===id)COL.splice(i,1);}
+}
+/* ============ DIÁLOGO DE ATENCIÓN ============ */
+var fase=0,opsMez=null,senSel=null,mini=null;
+var NOMBRE_PASO={escena:"Escena",senales:"Señales",accion:"Acción",triage:"Triage",abierta:"Escrito"};
+function R(id){if(!S.res[id])S.res[id]={};return S.res[id];}
+function totalPersona(id){var r=S.res[id]||{},s=r.tiempo||0;PMAP[id].pasos.forEach(function(k){if(r[k])s+=r[k].pts;});return s;}
+function nivel(p){return p>=3?"p3":p>=2?"p2":p>=1?"p1":"p0";}
+function abrirDialogo(id){dlgModo="sismo";
+  dlgId=id;paused=true;$("talk").hidden=true;keys={};joyV.x=0;joyV.y=0;
+  var r=R(id);
+  if(!r.inicio){r.inicio=true;r.llegada=Math.round(S.estado[id]);r.tiempo=ptsTiempo(S.estado[id]);S.orden.push(id);fase=0;guardar();}else fase=r.fase||0;
+  opsMez=null;senSel=null;pararMini();render();$("dlg").hidden=false;
+}
+function cerrarDialogo(){pararMini();$("dlg").hidden=true;paused=false;dlgId=null;demoFin=false;actualizarVics();}
+var demoFin=false;
+function cabecera(p){
+  var r=S.res[p.id]||{},tri=r.triage?r.triage.id:"",pasos="";
+  p.pasos.forEach(function(k,i){pasos+='<span class="'+(r[k]?nivel(r[k].pts):(fase===i+1?"on":""))+'">'+NOMBRE_PASO[k]+'</span>';});
+  var bandaTxt=p.incidente?"INCIDENTE · SAQUEO":"TARJETA DE TRIAGE · "+(tri==="R"?"ROJO":tri==="A"?"AMARILLO":tri==="V"?"VERDE":"SIN CLASIFICAR");
+  return '<div class="banda '+tri+'"'+(p.incidente?' style="background:#1F2328"':'')+'><span>'+bandaTxt+'</span><span>T+ '+mmss(S.reloj)+'</span></div>'+
+    '<div class="pad" style="padding-bottom:0"><div class="dh"><div class="who"><h2>'+esc(p.nombre)+'</h2><small>'+p.edad+' años</small></div>'+
+    '<div class="est"><small>Estado al llegar</small><div class="bar"><i style="width:'+r.llegada+'%;background:'+colorEstado(r.llegada)+'"></i></div></div></div><div class="pasos">'+pasos+'</div></div>';
+}
+function render(){
+  var p=PMAP[dlgId],r=R(p.id),b="",f="";r.fase=fase;
+  var nP=p.pasos.length,k=fase>=1&&fase<=nP?p.pasos[fase-1]:null,num=fase+" · ",ultimo=fase===nP;
+  var sigBtn=ultimo?'<button class="btn nar" data-a="fin">Cerrar la tarjeta</button>':'<button class="btn" data-a="sig">Siguiente</button>';
+  if(fase===0){
+    b='<p class="etq">Llegas a la escena</p><div class="sit">'+esc(p.situacion)+'</div><p class="muted">Llegaste con su estado en <b>'+r.llegada+'%</b>: '+r.tiempo+' de 3 puntos por oportunidad.</p>';
+    f='<span></span><button class="btn nar" data-a="sig">Empezar</button>';
+  }else if(k==="escena"){
+    var x=r.escena;if(!opsMez)opsMez=shuffle(p.escena.ops.map(function(o,k){return {o:o,k:k};}));
+    b='<p class="etq">'+num+'Escena segura</p><h3>'+esc(p.escena.preg)+'</h3><div class="opts">'+opsMez.map(function(y,k){var cls="";if(x){if(y.k===x.k)cls=" "+nivel(y.o.q);else if(y.o.q===3)cls=" p3";}
+      return '<button class="opt'+cls+'" data-k="'+k+'"'+(x?" disabled":"")+'>'+esc(y.o.t)+'</button>';}).join("")+'</div>';
+    if(x)b+='<div class="fb '+nivel(x.pts)+'"><b>'+x.pts+' de 3</b>'+esc(p.escena.ops[x.k].f)+'</div>';
+    f=x?'<span></span>'+sigBtn:'<button class="btn sec" data-a="cerrar">Pausar</button><span class="muted">Elige una opción</span>';
+  }else if(k==="senales"){
+    var xs=r.senales;if(!senSel)senSel=xs?xs.sel.slice():p.senales.map(function(){return null;});
+    b='<p class="etq">'+num+'Señales</p><h3>Clasifica cada señal como física o psicológica.</h3><div class="sen">'+p.senales.map(function(s,i){var sel=senSel[i],ok=xs?sel===s.c:null;
+      return '<div class="sr'+(xs?(ok?" ok":" bad"):"")+'"><span>'+esc(s.t)+(xs&&!ok?' <small>(era '+(s.c==="F"?"física":"psicológica")+')</small>':'')+'</span><div class="tg"><button data-s="'+i+'" data-v="F" class="'+(sel==="F"?"on":"")+'"'+(xs?" disabled":"")+'>Física</button><button data-s="'+i+'" data-v="P" class="'+(sel==="P"?"on":"")+'"'+(xs?" disabled":"")+'>Psicológica</button></div></div>';}).join("")+'</div>';
+    if(xs)b+='<div class="fb '+nivel(xs.pts)+'"><b>'+xs.ok+' de 6 correctas · '+xs.pts+' de 3</b>Lo físico define si hacen falta primeros auxilios o paramédicos; lo psicológico orienta el PAP.</div>';
+    f=xs?'<span></span>'+sigBtn:'<button class="btn sec" data-a="cerrar">Pausar</button><button class="btn nar" data-a="senales"'+(senSel.indexOf(null)>=0?" disabled":"")+'>Comprobar</button>';
+  }else if(k==="accion"){
+    var ac=p.accion,xa=r.accion;
+    b='<p class="etq">'+num+'Acción · '+esc(ac.titulo)+'</p>';
+    if(xa){b+='<div class="fb '+(xa.pendiente?"p1":nivel(xa.pts))+'"><b>'+(xa.pendiente?"Pendiente de validación docente":xa.pts+' de 3')+'</b>'+esc(xa.fb)+'</div>';f='<span></span>'+(demoFin?'<button class="btn nar" data-a="volverFin">Volver al informe</button>':sigBtn);}
+    else if(ac.tipo==="demo"){b+='<p>'+esc(ac.texto)+'</p><div class="demo"><div class="circ" id="circ"><i id="globo"></i><span id="fraseR">Inhala</span></div><div><p class="muted" style="margin:0">Sigue el círculo mientras demuestras: crece 4 s (inhalar) y se achica 6 s (exhalar).</p></div></div>'+
+      '<div class="docbox"><h3>Solo para el docente</h3><p class="muted" style="margin:4px 0">Marca lo que el estudiante hizo bien:</p><div class="chk">'+ac.checks.map(function(c,j){return '<label><input type="checkbox" class="dchk" value="'+j+'"> '+esc(c)+'</label>';}).join("")+'</div>'+
+      '<input type="password" id="dpin" placeholder="Contraseña del docente" autocomplete="off"><div class="row" style="margin-top:8px"><button class="btn nar" data-a="validarDemo">Validar demostración</button></div></div>';
+      f='<button class="btn sec" data-a="cerrar">Pausar</button><button class="btn sec" data-a="demoDespues">Mi docente está ocupado: validar después</button>';}
+    else if(ac.tipo==="anclaje"){b+='<p>'+esc(ac.texto)+'</p><div class="mini"><div class="crono" id="crono">'+ac.seg+'</div></div><div class="seqb" id="seqb"></div>';
+      f='<button class="btn sec" data-a="cerrar">Pausar</button><button class="btn nar" data-a="miniIni" id="bMini">Comenzar</button>';}
+    else if(ac.tipo==="despejar"){b+='<p>'+esc(ac.texto)+'</p><div class="mini"><div class="crono" id="crono">10</div><div class="pbar" style="max-width:420px;height:22px"><i id="pb"></i></div><button class="hold tap" id="tapBtn" disabled>¡RETROCEDAN!</button></div>';
+      f='<button class="btn sec" data-a="cerrar">Pausar</button><button class="btn nar" data-a="miniIni" id="bMini">Comenzar</button>';}
+    else if(ac.tipo==="respira"){b+='<p>'+esc(ac.texto)+'</p><div class="mini"><div class="circ" id="circ"><i id="globo"></i><span id="fraseR">Listo</span></div><button class="hold" id="hold">MANTENER = INHALAR</button><p class="muted" id="ciclo">Pulsa «Comenzar»</p></div>';
+      f='<button class="btn sec" data-a="cerrar">Pausar</button><button class="btn nar" data-a="miniIni" id="bMini">Comenzar</button>';}
+    else if(ac.tipo==="presion"){b+='<p>'+esc(ac.texto)+'</p><div class="mini"><button class="hold" id="hold">MANTENER PRESIÓN</button><div class="pbar"><i id="pb"></i></div><p class="muted" id="ciclo">Tiempo límite: 20 s</p></div>';
+      f='<button class="btn sec" data-a="cerrar">Pausar</button><button class="btn nar" data-a="miniIni" id="bMini">Comenzar</button>';}
+    else if(ac.tipo==="elige"){b+='<h3>'+esc(ac.preg)+'</h3><p class="muted">Tienes '+ac.seg+' segundos desde que pulses «Comenzar».</p><div class="mini"><div class="crono" id="crono">'+ac.seg+'</div></div><div class="opts" id="eligeOps"></div>';
+      f='<button class="btn sec" data-a="cerrar">Pausar</button><button class="btn nar" data-a="miniIni" id="bMini">Comenzar</button>';}
+  }else if(k==="triage"){
+    var xt=r.triage;
+    b='<p class="etq">'+num+'Etiqueta de triage</p><h3>¿Qué tarjeta le pones a '+esc(p.nombre)+'?</h3><div class="opts">'+TRIAGE.map(function(o){return '<button class="opt tri '+o.id+(xt&&xt.id===o.id?" sel":"")+'" data-t="'+o.id+'"'+(xt?" disabled":"")+'>'+esc(o.t)+'</button>';}).join("")+'</div>';
+    if(xt)b+='<div class="fb '+nivel(xt.pts)+'"><b>'+xt.pts+' de 3</b>'+esc(p.triFb[xt.id])+'</div>';
+    f=xt?'<span></span>'+sigBtn:'<button class="btn sec" data-a="cerrar">Pausar</button><span class="muted">Elige una tarjeta</span>';
+  }else if(k==="abierta"){
+    var xb=r.abierta,ab=p.abierta;
+    b='<p class="etq">'+num+'Justificación escrita</p><h3>'+esc(ab.preg)+'</h3>';
+    if(!xb)b+='<textarea id="resp" placeholder="Escribe con tus propias palabras…"></textarea><p class="muted" id="cnt">0 palabras · mínimo '+MIN_PALABRAS+'</p>';
+    else b+='<div class="mine"><small>Tu respuesta</small>'+esc(xb.texto)+'</div><div class="fb '+nivel(xb.pts)+'"><b>Preliminar: '+xb.pts+' de 3</b><ul class="crit">'+ab.crit.map(function(c,j){return '<li class="'+(xb.crit[j]?"si":"no")+'">'+esc(c.d)+'</li>';}).join("")+
+      xb.err.map(function(e){return '<li class="err">−1: '+esc(e)+'</li>';}).join("")+'</ul><span class="muted">Tu docente puede ajustar este puntaje.</span></div><details class="exp"><summary>Ver respuesta experta</summary><p>'+esc(ab.experta)+'</p></details>';
+    f=xb?'<span></span>'+sigBtn:'<button class="btn sec" data-a="cerrar">Pausar</button><button class="btn nar" data-a="abierta" id="bResp" disabled>Enviar</button>';
+  }else if(fase>nP){
+    b='<h3>Tarjeta cerrada: '+totalPersona(p.id)+' de '+maxPersona(p)+'</h3><div class="tw"><table><tr><td>Oportunidad (llegaste con '+r.llegada+'%)</td><td><b>'+(r.tiempo||0)+'/3</b></td></tr>'+
+      p.pasos.map(function(kk){return '<tr><td>'+NOMBRE_PASO[kk]+'</td><td><b>'+(r[kk]?(r[kk].pendiente?"pendiente":r[kk].pts+'/3'):'0/3')+'</b></td></tr>';}).join("")+'</table></div>';
+    f='<span></span><button class="btn" data-a="cerrar">Volver a la plaza</button>';
+  }
+  var box=$("dlgBox");box.innerHTML=cabecera(p)+'<div class="pad">'+b+'</div><div class="foot">'+f+'</div>';box.scrollTop=0;
+  box.querySelectorAll("[data-a]").forEach(function(el){el.addEventListener("click",function(){accion(el.getAttribute("data-a"));});});
+  box.querySelectorAll("[data-k]").forEach(function(el){el.addEventListener("click",function(){var y=opsMez[+el.getAttribute("data-k")];r.escena={k:y.k,pts:y.o.q};guardar();render();});});
+  box.querySelectorAll("[data-s]").forEach(function(el){el.addEventListener("click",function(){senSel[+el.getAttribute("data-s")]=el.getAttribute("data-v");render();});});
+  box.querySelectorAll("[data-t]").forEach(function(el){el.addEventListener("click",function(){var id=el.getAttribute("data-t");r.triage={id:id,pts:p.triPts[id]};guardar();render();});});
+  if($("globo")&&k==="accion"&&p.accion.tipo==="demo"&&!r.accion)pacer();
+  var ta=$("resp");if(ta){ta.addEventListener("input",function(){var n=contarPalabras(ta.value);$("cnt").textContent=n+" palabras · mínimo "+MIN_PALABRAS;$("bResp").disabled=n<MIN_PALABRAS;});
+    ta.addEventListener("paste",function(e){e.preventDefault();toast("Escribe con tus propias palabras.");});}
+  var hold=$("hold");if(hold){var dn=function(e){e.preventDefault();if(mini)mini.pulsado=true;hold.classList.add("on");},up=function(){if(mini)mini.pulsado=false;hold.classList.remove("on");};
+    hold.addEventListener("pointerdown",dn);hold.addEventListener("pointerup",up);hold.addEventListener("pointerleave",up);hold.addEventListener("pointercancel",up);
+    hold.addEventListener("keydown",function(e){if(e.key===" "||e.key==="Enter")dn(e);});hold.addEventListener("keyup",up);}
+}
+function accion(a){
+  var p=PMAP[dlgId],r=R(p.id);
+  if(a==="cerrar"){guardar();cerrarDialogo();}
+  else if(a==="sig"){fase++;opsMez=null;render();}
+  else if(a==="senales"){var ok=0;p.senales.forEach(function(s,i){if(senSel[i]===s.c)ok++;});r.senales={sel:senSel.slice(),ok:ok,pts:Math.floor(ok/2)};guardar();render();}
+  else if(a==="abierta"){var txt=$("resp").value.trim();if(contarPalabras(txt)<MIN_PALABRAS)return;var c=calificarAbierta(p.abierta,txt);r.abierta={texto:txt,pts:c.pts,crit:c.crit,err:c.err};guardar();render();}
+  else if(a==="fin"){S.done[p.id]=true;guardar();finalizarVictima(p.id,false);fase=p.pasos.length+1;render();
+    if(!p.incidente)radio(p.nombre+" con tarjeta "+(r.triage.id==="R"?"roja: paramédicos en camino.":r.triage.id==="A"?"amarilla: hacia el puesto de atención.":"verde: hacia el puesto de atención."));}
+  else if(a==="validarDemo"){if($("dpin").value!==DOCENTE_PASS){toast("Contraseña del docente incorrecta.");return;}
+    var cs=[].slice.call(document.querySelectorAll(".dchk")).map(function(c){return c.checked;}),n=cs.filter(Boolean).length,pts=n>=4?3:n===3?2:n===2?1:0;
+    pararMini();r.accion={pts:pts,demo:cs,fb:"Validado por el docente: "+n+" de 4 criterios cumplidos."};guardar();render();}
+  else if(a==="volverFin"){$("dlg").hidden=true;dlgId=null;demoFin=false;mostrarFin();}
+  else if(a==="demoDespues"){pararMini();r.accion={pts:0,pendiente:true,fb:"Antes de enviar tu informe, muéstrale la demostración a tu docente desde la pantalla de resultados."};guardar();render();}
+  else if(a==="miniIni"){iniciarMini(p,r);}
+}
+
+/* ============ MINIJUEGOS ============ */
+function pararMini(){if(mini&&mini.raf)cancelAnimationFrame(mini.raf);if(mini&&mini.iv)clearInterval(mini.iv);mini=null;}
+function terminarMini(r,pts,fb){pararMini();r.accion={pts:pts,fb:fb};guardar();render();}
+function pacer(){pararMini();mini={pulsado:false};var t0=performance.now();
+  var paso=function(){var el=(performance.now()-t0)/1000,c=el%10,inh=c<4,size=inh?50+100*(c/4):150-100*((c-4)/6);var g=$("globo");if(!g){return;}g.style.width=g.style.height=size+"px";var fr=$("fraseR");if(fr)fr.textContent=inh?"Inhala":"Exhala";mini.raf=requestAnimationFrame(paso);};
+  mini.raf=requestAnimationFrame(paso);mini.esPacer=true;}
+function iniciarMini(p,r){
+  var ac=p.accion,b=$("bMini");if(b)b.disabled=true;pararMini();mini={pulsado:false};
+  if(ac.tipo==="respira"){
+    var INH=4,EXH=6,CIC=2,T=(INH+EXH)*CIC,t0=performance.now(),ok=0,tot=0,prev=performance.now();
+    var paso=function(){var now=performance.now(),el=(now-t0)/1000,dt=(now-prev)/1000;prev=now;
+      if(el>=T){var frac=tot?ok/tot:0,pts=frac>=0.8?3:frac>=0.6?2:frac>=0.4?1:0;
+        terminarMini(r,pts,"Sincronía con el ritmo: "+Math.round(frac*100)+" %. Inhalar 4 segundos y exhalar 6 activa la calma; la exhalación más larga es la clave.");return;}
+      var c=el%(INH+EXH),inh=c<INH,size=inh?60+140*(c/INH):200-140*((c-INH)/EXH);
+      var g=$("globo");if(g){g.style.width=g.style.height=size+"px";}var fr=$("fraseR");if(fr)fr.textContent=inh?"Inhala":"Exhala";
+      var cy=$("ciclo");if(cy)cy.textContent="Ciclo "+(Math.floor(el/(INH+EXH))+1)+" de "+CIC;
+      tot+=dt;if(mini.pulsado===inh)ok+=dt;mini.raf=requestAnimationFrame(paso);};
+    mini.raf=requestAnimationFrame(paso);
+  }else if(ac.tipo==="presion"){
+    var meta=6,lim=20,t1=performance.now(),acc=0,solt=0,antes=false,pv=performance.now();
+    var paso2=function(){var now=performance.now(),el=(now-t1)/1000,dt=(now-pv)/1000;pv=now;
+      if(mini.pulsado)acc+=dt;else{if(antes&&acc>0.2)solt++;acc=0;}antes=mini.pulsado;
+      var pb=$("pb");if(pb)pb.style.width=Math.min(100,acc/meta*100)+"%";var cy=$("ciclo");if(cy)cy.textContent="Tiempo: "+Math.max(0,Math.ceil(lim-el))+" s · interrupciones: "+solt;
+      if(acc>=meta){var pts=solt===0?3:solt<=2?2:1;terminarMini(r,pts,"Mantuviste la presión 6 segundos seguidos"+(solt?" después de "+solt+" interrupción(es)":" sin soltar")+". Cada vez que se levanta la gasa, el coágulo se rompe y el sangrado vuelve.");return;}
+      if(el>=lim){terminarMini(r,0,"No lograste mantener la presión continua. Ante un sangrado abundante, la presión directa sostenida es la primera medida.");return;}
+      mini.raf=requestAnimationFrame(paso2);};
+    mini.raf=requestAnimationFrame(paso2);
+  }else if(ac.tipo==="anclaje"){
+    var orden=shuffle(ac.orden),sel=[],t3=performance.now(),cont2=$("seqb");
+    var pintar=function(fin){cont2.innerHTML=orden.map(function(o){var pos=sel.indexOf(o),ok=fin?ac.orden.indexOf(o)===pos:null;return '<button data-o="'+esc(o)+'" class="'+(pos>=0?"on":"")+(fin?(ok?" ok":" bad"):"")+'"'+(fin?" disabled":"")+'><span class="n">'+(pos>=0?pos+1:"")+'</span>'+esc(o)+'</button>';}).join("");
+      if(!fin)cont2.querySelectorAll("[data-o]").forEach(function(el){el.addEventListener("click",function(){var o=el.getAttribute("data-o"),i=sel.indexOf(o);if(i>=0)sel.splice(i,1);else sel.push(o);pintar(false);if(sel.length===5)cierra();});});};
+    var cierra=function(){var ok=0;sel.forEach(function(o,i){if(ac.orden[i]===o)ok++;});var pts=ok===5?3:ok>=3?2:ok>=1?1:0;
+      terminarMini(r,pts,ok+" de 5 en el orden correcto: ver (5), tocar (4), oír (3), oler (2) y saborear (1). Terminar con los pies firmes en el suelo ayuda a volver al aquí y ahora.");};
+    pintar(false);
+    mini.iv=setInterval(function(){var q=ac.seg-Math.floor((performance.now()-t3)/1000);var c=$("crono");if(c)c.textContent=Math.max(0,q);if(q<=0)cierra();},200);
+  }else if(ac.tipo==="despejar"){
+    var prog=0,t4=performance.now(),pv4=performance.now(),btn=$("tapBtn");btn.disabled=false;
+    btn.addEventListener("pointerdown",function(e){e.preventDefault();prog=Math.min(100,prog+8);});
+    btn.addEventListener("keydown",function(e){if(e.key===" "||e.key==="Enter"){e.preventDefault();prog=Math.min(100,prog+8);}});
+    var paso4=function(){var now=performance.now(),el=(now-t4)/1000,dt=(now-pv4)/1000;pv4=now;prog=Math.max(0,prog-16*dt);
+      var pb=$("pb");if(pb)pb.style.width=prog+"%";var c=$("crono");if(c)c.textContent=Math.max(0,Math.ceil(10-el));
+      if(prog>=100){var pts=el<5?3:el<8?2:1;terminarMini(r,pts,"Abriste espacio en "+el.toFixed(1)+" s. En una aglomeración, la compresión del tórax impide respirar: cada segundo cuenta.");return;}
+      if(el>=10){terminarMini(r,0,"La multitud volvió a cerrarse. Hacen falta órdenes claras y constantes para que retrocedan.");return;}
+      mini.raf=requestAnimationFrame(paso4);};
+    mini.raf=requestAnimationFrame(paso4);
+  }else if(ac.tipo==="elige"){
+    var ops=shuffle(ac.ops),t2=performance.now(),cont=$("eligeOps");
+    cont.innerHTML=ops.map(function(o,k){return '<button class="opt" data-e="'+k+'">'+esc(o.t)+'</button>';}).join("");
+    cont.querySelectorAll("[data-e]").forEach(function(el){el.addEventListener("click",function(){var o=ops[+el.getAttribute("data-e")];terminarMini(r,o.q,o.f);});});
+    mini.iv=setInterval(function(){var q=ac.seg-Math.floor((performance.now()-t2)/1000);var c=$("crono");if(c)c.textContent=Math.max(0,q);
+      if(q<=0){var bueno=ac.ops.filter(function(o){return o.q===3;})[0];terminarMini(r,0,"Se acabó el tiempo. La respuesta adecuada era: "+bueno.t+". "+bueno.f);}},200);
+  }
+}
+
+/* ============ DIÁLOGO PAP POR EDADES ============ */
+var dlgModo="sismo",pId=null,pFase=0,pOpts=null,AUD={};
+function totalPAP(id){var r=S.pap[id];if(!r)return 0;var s=0;(r.resp||[]).forEach(function(x){if(x)s+=x.pts;});return s;}
+function nivelP(p){return p>=3?"p3":p>=2?"p2":p>=1?"p1":"p0";}
+function reaccionE(p,i,pts){return pts>=2?p.resp.bien[i]:pts===1?p.resp.medio:p.resp.mal;}
+function abrirPAP(id){
+  dlgModo="pap";pId=id;dlgId=null;paused=true;$("talk").hidden=true;keys={};joyV.x=0;joyV.y=0;
+  var r=papE(id);if(!r.inicio){r.inicio=true;r.fase=0;S.orden.push("e_"+id);guardar();}
+  pFase=r.done?7:(r.fase||0);pOpts=null;renderPAP();$("dlg").hidden=false;
+}
+function cerrarPAP(){pararGrabacion(true);$("dlg").hidden=true;paused=false;pId=null;dlgModo="sismo";actualizarVics();}
+function renderPAP(){
+  var p=EMAP[pId],r=papE(pId),b="",f="";r.fase=pFase;
+  var pasos="";for(var i=0;i<6;i++){var x=i<5?r.resp[i]:null,cls=x?nivelP(x.pts):(i===5&&r.done?"p3":(pFase===i+1?"on":""));pasos+='<span class="'+cls+'">'+PASOS_PAP[i]+'</span>';}
+  var head='<div class="banda E"><span>PAP · '+esc(p.grupo.toUpperCase())+' · MODELO DE SLAIKEU</span><span>T+ '+mmss(S.reloj)+'</span></div>'+
+    '<div class="pad" style="padding-bottom:0"><div class="dh"><div class="who"><h2>'+esc(p.nombre)+'</h2><small>'+p.edad+' años · '+esc(p.grupo)+'</small></div></div><div class="pasos">'+pasos+'</div></div>';
+  if(pFase===0){
+    b='<p class="etq">Observa antes de intervenir</p><div class="sit">'+esc(p.observa)+'</div><p class="muted">Aplica los cinco componentes de Slaikeu adaptados a su edad. Casi todo se responde por escrito y, al final, grabarás tu intervención en voz para tu docente.</p>';
+    f='<button class="btn sec" data-p="cerrar">Volver a la plaza</button><button class="btn nar" data-p="sig">Iniciar PAP</button>';
+  }else if(pFase>=1&&pFase<=5){
+    var k=pFase-1,paso=p.pasos[k],y=r.resp[k];
+    b='<p class="etq">'+pFase+' · '+NOMBRE_PASO_PAP[k]+'</p>'+(paso.sit?'<div class="sit">'+esc(paso.sit)+'</div>':'')+'<h3 style="margin-top:8px">'+esc(paso.preg)+'</h3>';
+    if(paso.tipo==="opcion"){
+      if(!pOpts)pOpts=shuffle(paso.ops.map(function(o,j){return {o:o,k:j};}));
+      b+='<div class="opts">'+pOpts.map(function(z,j){var cls="";if(y){if(z.k===y.k)cls=" "+nivelP(z.o.q);else if(z.o.q===3)cls=" p3";}
+        return '<button class="opt'+cls+'" data-po="'+j+'"'+(y?" disabled":"")+'>'+esc(z.o.t)+'</button>';}).join("")+'</div>';
+      if(y)b+='<div class="say">'+esc(reaccionE(p,k,y.pts))+'</div><div class="fb '+nivelP(y.pts)+'"><b>'+y.pts+' de 3</b>'+esc(paso.ops[y.k].f)+'</div>';
+    }else{
+      if(!y)b+='<textarea id="presp" placeholder="Escribe con tus propias palabras…"></textarea><p class="muted" id="pcnt">0 palabras · mínimo '+MIN_PALABRAS+'</p>';
+      else b+='<div class="mine"><small>Tu respuesta</small>'+esc(y.texto)+'</div><div class="say">'+esc(reaccionE(p,k,y.pts))+'</div><div class="fb '+nivelP(y.pts)+'"><b>Preliminar: '+y.pts+' de 3</b><ul class="crit">'+
+        paso.crit.map(function(c,j){return '<li class="'+(y.crit[j]?"si":"no")+'">'+esc(c.d)+'</li>';}).join("")+y.err.map(function(e){return '<li class="err">−1: '+esc(e)+'</li>';}).join("")+
+        '</ul><span class="muted">Tu docente puede ajustar este puntaje.</span></div><details class="exp"><summary>Ver respuesta experta</summary><p>'+esc(paso.experta)+'</p></details>';
+    }
+    f=y?'<span></span><button class="btn" data-p="sig">'+(pFase<5?"Siguiente":"Grabar mi intervención")+'</button>':
+      (paso.tipo==="opcion"?'<button class="btn sec" data-p="cerrar">Pausar</button><span class="muted">Elige una opción</span>':'<button class="btn sec" data-p="cerrar">Pausar</button><button class="btn nar" data-p="enviarResp" id="pBtn" disabled>Enviar</button>');
+  }else if(pFase===6){
+    var au=AUD[pId];
+    b='<p class="etq">6 · Tu intervención en voz · la califica tu docente ('+PUNTOS_ORAL+' puntos)</p><h3>'+esc(p.audio)+'</h3><p class="muted">Habla entre 30 y '+MAX_SEG+' segundos, como si '+esc(p.nombre)+' estuviera frente a ti. Tu docente escuchará si:</p><ul class="check">'+
+      p.guia.map(function(g){return '<li>'+esc(g)+'</li>';}).join("")+'</ul>'+
+      '<div class="rec"><button class="recbtn" id="recBtn">'+(au?"Regrabar":"Grabar")+'</button><div class="lvl"><div class="time" id="recTime">00:00 / '+mmss(MAX_SEG)+'</div><div class="bar"><i id="recLvl"></i></div></div></div><div id="recOut"></div>'+
+      '<p style="margin-top:10px"><button class="link" data-p="texto">No puedo grabar: prefiero escribir mi intervención</button></p><div id="txtBox"'+(r.texto&&!au?'':' hidden')+'><textarea id="txtInt" placeholder="Escribe aquí, palabra por palabra, lo que le dirías…">'+esc(r.texto||"")+'</textarea></div>';
+    f='<button class="btn sec" data-p="cerrar">Pausar</button><button class="btn nar" data-p="terminar">Terminar con '+esc(p.nombre)+'</button>';
+  }else{
+    b='<h3>PAP completado: '+totalPAP(pId)+' de '+MAX_PAP+' (preliminar)</h3><p class="muted">Más hasta '+PUNTOS_ORAL+' puntos por tu intervención en voz, que califica tu docente.</p><div class="tw"><table>'+
+      (r.resp||[]).map(function(x,j){return '<tr><td><b>'+PASOS_PAP[j]+'</b></td><td>'+esc(x.texto)+'</td><td><b>'+x.pts+'/3</b></td></tr>';}).join("")+'</table></div>'+
+      (AUD[pId]?'<audio controls src="'+AUD[pId].data+'"></audio>':(r.texto?'<div class="mine"><small>Intervención escrita</small>'+esc(r.texto)+'</div>':''));
+    f='<span></span><button class="btn" data-p="cerrar">Volver a la plaza</button>';
+  }
+  var box=$("dlgBox");box.innerHTML=head+'<div class="pad">'+b+'</div><div class="foot">'+f+'</div>';box.scrollTop=0;
+  box.querySelectorAll("[data-p]").forEach(function(el){el.addEventListener("click",function(){accionPAP(el.getAttribute("data-p"));});});
+  box.querySelectorAll("[data-po]").forEach(function(el){el.addEventListener("click",function(){var z=pOpts[+el.getAttribute("data-po")];r.resp[pFase-1]={tipo:"opcion",k:z.k,texto:z.o.t,pts:z.o.q};guardar();renderPAP();});});
+  var ta=$("presp");if(ta){ta.addEventListener("input",function(){var n=contarPalabras(ta.value);$("pcnt").textContent=n+" palabras · mínimo "+MIN_PALABRAS;$("pBtn").disabled=n<MIN_PALABRAS;});
+    ta.addEventListener("paste",function(e){e.preventDefault();toast("Escribe con tus propias palabras.");});}
+  if(pFase===6){$("recBtn").addEventListener("click",toggleGrabar);mostrarAudio();$("txtInt").addEventListener("input",function(){papE(pId).texto=this.value;guardar();});}
+}
+function accionPAP(a){
+  var p=EMAP[pId],r=papE(pId);
+  if(a==="cerrar")cerrarPAP();
+  else if(a==="sig"){pFase++;pOpts=null;renderPAP();}
+  else if(a==="enviarResp"){var txt=$("presp").value.trim();if(contarPalabras(txt)<MIN_PALABRAS)return;var c=calificarAbierta(p.pasos[pFase-1],txt);
+    r.resp[pFase-1]={tipo:"abierta",texto:txt,pts:c.pts,crit:c.crit,err:c.err};guardar();renderPAP();}
+  else if(a==="texto"){$("txtBox").hidden=false;$("txtInt").focus();}
+  else if(a==="terminar"){
+    if(rec&&rec.state==="recording"){toast("Detén la grabación antes de terminar.");return;}
+    if(!AUD[pId]&&contarPalabras(r.texto)<40){toast("Graba tu intervención o escribe al menos 40 palabras.");return;}
+    r.done=true;guardar();marcarE(pId);pFase=7;renderPAP();actualizarVics();radio(p.nombre+" recibió PAP y queda en el puesto de atención.");
+  }
+}
+
+/* ============ GRABACIÓN DE AUDIO ============ */
+var rec=null,recStream=null,recChunks=[],recT0=0,recTimer=null,actx=null,analyser=null;
+function mimeAudio(){var c=["audio/webm;codecs=opus","audio/mp4","audio/webm","audio/ogg;codecs=opus"];
+  if(!window.MediaRecorder)return null;for(var i=0;i<c.length;i++){if(MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(c[i]))return c[i];}return "";}
+function toggleGrabar(){if(rec&&rec.state==="recording")pararGrabacion(false);else iniciarGrabacion();}
+function guardarAudio(id){try{localStorage.setItem(LS_KEY+"_a_"+id,JSON.stringify(AUD[id]));}catch(e){}}
+function cargarAudios(){EDADES.forEach(function(p){try{var a=localStorage.getItem(LS_KEY+"_a_"+p.id);if(a)AUD[p.id]=JSON.parse(a);}catch(e){}});}
+function iniciarGrabacion(){
+  var mime=mimeAudio();
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||mime===null){toast("Este navegador no permite grabar. Escribe tu intervención.");accionPAP("texto");return;}
+  var pid=pId;
+  navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
+    if(pId!==pid||pFase!==6||$("dlg").hidden){stream.getTracks().forEach(function(t){t.stop();});return;}
+    recStream=stream;recChunks=[];var opts={audioBitsPerSecond:32000};if(mime)opts.mimeType=mime;
+    var r;try{r=new MediaRecorder(stream,opts);}catch(e){r=new MediaRecorder(stream);}
+    rec=r;r._cancel=false;
+    r.ondataavailable=function(e){if(e.data&&e.data.size)recChunks.push(e.data);};
+    r.onstop=function(){if(r._cancel)return;var type=(r.mimeType||mime||"audio/webm").split(";")[0],blob=new Blob(recChunks,{type:type}),dur=(Date.now()-recT0)/1000;
+      if(dur<3){toast("La grabación es muy corta. Vuelve a intentarlo.");return;}
+      var fr=new FileReader();fr.onload=function(){AUD[pid]={data:fr.result,mime:type,dur:Math.round(dur)};guardarAudio(pid);if(pId===pid&&pFase===6)mostrarAudio();};fr.readAsDataURL(blob);};
+    r.start();recT0=Date.now();
+    var b=$("recBtn");if(b){b.classList.add("on");b.textContent="Detener";}
+    try{actx=new (window.AudioContext||window.webkitAudioContext)();var src=actx.createMediaStreamSource(stream);analyser=actx.createAnalyser();analyser.fftSize=256;src.connect(analyser);}catch(e){analyser=null;}
+    var buf=new Uint8Array(128);
+    recTimer=setInterval(function(){var s=(Date.now()-recT0)/1000,te=$("recTime");if(te)te.textContent=mmss(s)+" / "+mmss(MAX_SEG);
+      if(analyser){analyser.getByteTimeDomainData(buf);var m=0;for(var i=0;i<buf.length;i++)m=Math.max(m,Math.abs(buf[i]-128));var lv=$("recLvl");if(lv)lv.style.width=Math.min(100,m*1.6)+"%";}
+      if(s>=MAX_SEG)pararGrabacion(false);},120);
+  }).catch(function(){toast("No se pudo usar el micrófono. Revisa el permiso del navegador o escribe tu intervención.");accionPAP("texto");});
+}
+function pararGrabacion(cancel){
+  clearInterval(recTimer);
+  if(rec&&rec.state==="recording"){rec._cancel=!!cancel;rec.stop();}
+  if(recStream){recStream.getTracks().forEach(function(t){t.stop();});recStream=null;}
+  if(actx){try{actx.close();}catch(e){}actx=null;analyser=null;}
+  var b=$("recBtn");if(b){b.classList.remove("on");b.textContent=(pId&&AUD[pId])?"Regrabar":"Grabar";}
+  var lv=$("recLvl");if(lv)lv.style.width="0";
+}
+function mostrarAudio(){var out=$("recOut"),a=AUD[pId];if(!out)return;
+  if(a){out.innerHTML='<audio controls src="'+a.data+'"></audio><p class="muted">Duración: '+mmss(a.dur||0)+'. Si no te convence, pulsa «Regrabar».</p>';var b=$("recBtn");if(b&&!(rec&&rec.state==="recording"))b.textContent="Regrabar";}
+  else out.innerHTML="";}
+
+/* ============ MANUAL: PAP POR GRUPOS DE EDAD ============ */
+var manualTab=0,manualSt=null;
+function mostrarManual(){manualSt=interrumpir();pintarManual();$("manual").hidden=false;}
+function pintarManual(){
+  var m=MANUAL[manualTab];
+  $("manBox").innerHTML='<div class="tabs">'+MANUAL.map(function(x,i){return '<button data-mt="'+i+'" class="'+(i===manualTab?"on":"")+'">'+esc(x.g)+'</button>';}).join("")+'</div>'+
+    '<div class="slide" style="max-width:none;border-width:2px;margin-top:10px"><div class="marca">Adaptar por edades</div><div class="ut">'+esc(m.g)+'</div><h2>'+esc(m.clave)+'</h2><div class="barra"></div>'+
+    m.pasos.map(function(s){var i=s.indexOf(":");var t=s.slice(i+1).trim();return '<div class="it"><b>'+esc(s.slice(0,i))+'</b>'+esc(t.charAt(0).toUpperCase()+t.slice(1))+'</div>';}).join("")+
+    '<div class="it" style="border-style:dashed"><b>Reacciones esperables</b>'+esc(m.reac)+'</div></div>'+
+    '<h3 style="margin-top:14px">Señales para derivar a salud mental (todas las edades)</h3><p>Pensamientos suicidas o de autolesión; psicosis activa (alucinaciones o delirios); consumo problemático de sustancias; duelo complicado sin mejora; sin mejoría funcional después de 72 horas de aplicar PAP.</p>'+
+    '<h3>Así se hace: un caso infantil</h3><p><b>Sofía, 7 años,</b> no se separa de su mamá desde que una inundación afectó su casa. <b>Contacto y problema:</b> te sientas a su altura, le das crayones y escuchas su dibujo junto a su mamá. <b>Soluciones y acción:</b> acuerdan una rutina para dormir y un objeto de apego que la acompañe. <b>Seguimiento:</b> a los dos días llamas; si el miedo sigue, derivas a psicoterapia breve.</p>'+
+    '<div class="row"><button class="btn" id="bManOk">Volver</button></div><p class="firma">by Bryan Palma · UPS</p>';
+  document.querySelectorAll("[data-mt]").forEach(function(b){b.addEventListener("click",function(){manualTab=+b.getAttribute("data-mt");pintarManual();$("manual").scrollTop=0;});});
+  $("bManOk").addEventListener("click",function(){$("manual").hidden=true;reanudar(manualSt);});
+}
+
+/* ============ PAUSAS DE ESTUDIO Y TRIVIAS ============ */
+var SEG_ESTUDIO=35, SEG_PREGUNTA=15;
+function mostrarEstudio(j){
+  var e=ESTUDIOS[j],st=interrumpir(),t0=performance.now();
+  radio("Pausa de estudio: lee con atención, puede haber preguntas.");
+  $("estBox").innerHTML='<div class="marca">Psicología de Emergencias</div><div class="ut">Unidad 2 · Tema 2</div><h2>'+esc(e.titulo)+'</h2><div class="barra"></div>'+
+    e.items.map(function(it){return '<div class="it"><b>'+esc(it[0])+'</b>'+esc(it[1])+'</div>';}).join("")+
+    '<div class="pie"><span class="muted">Pausa de estudio · <span class="crono" id="estT">'+SEG_ESTUDIO+'</span> s</span><button class="btn" id="bEstOk" disabled>Ya lo leí</button></div>';
+  $("est").hidden=false;
+  var fin=function(){if(!$("est").hidden){clearInterval(iv);$("est").hidden=true;S.estudio[j]={t:Math.round(S.reloj)};guardar();reanudar(st);}};
+  var iv=setInterval(function(){var el=(performance.now()-t0)/1000,q=Math.max(0,Math.ceil(SEG_ESTUDIO-el));var c=$("estT");if(c)c.textContent=q;
+    if(el>12)$("bEstOk").disabled=false;if(q<=0)fin();},250);
+  $("bEstOk").addEventListener("click",fin);
+}
+function mostrarTrivia(j){
+  var e=ESTUDIOS[j],st=interrumpir(),qi=0,res=[];
+  radio("¡Trivia sorpresa sobre lo que estudiaste!");
+  var pregunta=function(){
+    var q=e.preguntas[qi],ops=shuffle(q.ops.map(function(o,k){return {t:o,ok:k===q.ok};})),t0=performance.now(),hecho=false;
+    $("trivBox").innerHTML='<p class="etq">'+esc(e.titulo)+' · pregunta '+(qi+1)+' de '+e.preguntas.length+'</p><h3>'+esc(q.q)+'</h3><div class="opts">'+ops.map(function(o,k){return '<button class="opt" data-q="'+k+'">'+esc(o.t)+'</button>';}).join("")+'</div><div id="trivFb"></div>';
+    var cierra=function(k){if(hecho)return;hecho=true;clearInterval(iv);var ok=k!=null&&ops[k].ok;res.push(ok?2:0);
+      $("trivBox").querySelectorAll("[data-q]").forEach(function(b,i){b.disabled=true;if(ops[i].ok)b.classList.add("p3");else if(i===k)b.classList.add("p0");});
+      $("trivFb").innerHTML='<div class="fb '+(ok?"p3":"p0")+'"><b>'+(ok?"+2 puntos":(k==null?"Se acabó el tiempo":"0 puntos"))+'</b>Respuesta correcta: '+esc(q.ops[q.ok])+'</div><div class="row"><button class="btn" id="bTrivSig">'+(qi<e.preguntas.length-1?"Siguiente pregunta":"Volver a la plaza")+'</button></div>';
+      $("bTrivSig").addEventListener("click",function(){qi++;if(qi<e.preguntas.length)pregunta();else{$("triv").hidden=true;S.trivia[j]={pts:res.reduce(function(a,b){return a+b;},0),res:res};guardar();reanudar(st);}});};
+    $("trivBox").querySelectorAll("[data-q]").forEach(function(b){b.addEventListener("click",function(){cierra(+b.getAttribute("data-q"));});});
+    var iv=setInterval(function(){var r=SEG_PREGUNTA-Math.floor((performance.now()-t0)/1000);$("trivT").textContent=Math.max(0,r);if(r<=0)cierra(null);},200);
+    $("trivT").textContent=SEG_PREGUNTA;
+  };
+  $("triv").hidden=false;pregunta();
+}
+
+/* ============ RESULTADOS ============ */
+function nombreCaso(id){return id.indexOf("e_")===0?EMAP[id.slice(2)].nombre:(PMAP[id]?PMAP[id].nombre:id);}
+function totalReplicas(){var s=0;REPLICAS_VENT.forEach(function(_,i){if(S.replicas[i])s+=S.replicas[i].pts;});return s;}
+function totalTrivia(){var s=0;ESTUDIOS.forEach(function(_,j){if(S.trivia[j])s+=S.trivia[j].pts;});return s;}
+function totalEdades(){var s=0;EDADES.forEach(function(p){s+=totalPAP(p.id);});return s;}
+function totalGeneral(){var s=totalReplicas()+totalTrivia()+totalEdades()-S.penal;PERSONAS.forEach(function(p){s+=totalPersona(p.id);});return Math.max(0,s);}
+function nota(s){return Math.round(s/MAX_TOTAL*1000)/100;}
+function pendientes(){return PERSONAS.filter(function(p){var r=S.res[p.id];return r&&r.accion&&r.accion.pendiente;});}
+function mostrarFin(){
+  paused=true;var tot=totalGeneral();
+  var filas=PERSONAS.map(function(p){var r=S.res[p.id]||{},tri=r.triage?r.triage.id:(p.incidente?"inc.":"—");
+    return '<tr><td><b>'+esc(p.nombre)+'</b><br><span class="muted">'+esc(p.grupo||"")+'</span></td><td>'+(p.incidente?'Incidente':'<span style="display:inline-block;width:12px;height:12px;background:'+(COLOR_TRI[tri]||"#8C877C")+'"></span> '+tri+' <span class="muted">(correcto '+p.tri+')</span>')+'</td>'+
+      '<td>'+(r.accion?(r.accion.pendiente?'pendiente':r.accion.pts):'—')+'</td><td><b>'+totalPersona(p.id)+'/'+maxPersona(p)+'</b></td></tr>';}).join("");
+  var filasE=EDADES.map(function(p){return '<tr><td><b>'+esc(p.nombre)+'</b><br><span class="muted">'+p.edad+' años · '+esc(p.grupo)+'</span></td><td>'+(doneE(p.id)?totalPAP(p.id)+'/'+MAX_PAP:'Pendiente')+'</td><td>'+(AUD[p.id]?'<audio controls src="'+AUD[p.id].data+'" style="min-width:170px"></audio>':((S.pap[p.id]||{}).texto?'Escrita':'—'))+'</td></tr>';}).join("");
+  var pend=pendientes();
+  $("endBox").innerHTML='<h2>'+esc(S.nombre)+'</h2><p>Tiempo total: <b>'+mmss(S.reloj)+'</b> · Puntaje preliminar: <b>'+tot+'/'+MAX_TOTAL+'</b> · Nota preliminar: <b>'+nota(tot)+'/10</b></p>'+
+    '<p class="muted">Faltan las notas de tus intervenciones en voz ('+PUNTOS_ORAL+' puntos cada una), que pone tu docente al escucharlas.</p>'+
+    '<h3>Triage en la plaza</h3><div class="tw"><table><tr><th>Caso</th><th>Tarjeta</th><th>Acción</th><th>Total</th></tr>'+filas+'</table></div>'+
+    '<h3 style="margin-top:12px">PAP por grupos de edad</h3><div class="tw"><table><tr><th>Persona</th><th>Pasos de Slaikeu</th><th>Tu voz</th></tr>'+filasE+'</table></div>'+
+    '<p>Réplicas: <b>'+totalReplicas()+'/'+REPLICAS_VENT.length*2+'</b> · Trivias: <b>'+totalTrivia()+'/'+PREG_TRIVIA*2+'</b> · Penalización por el cable: <b>−'+S.penal+'</b></p>'+
+    (pend.length?'<div class="fb p1"><b>Demostración pendiente</b>Muéstrale a tu docente la respiración de: '+pend.map(function(p){return '<button class="btn sec" style="font-size:15px;padding:4px 10px;margin:4px" data-dem="'+p.id+'">'+esc(p.nombre)+'</button>';}).join("")+'</div>':'')+
+    '<p><b>Tu orden de atención:</b> '+S.orden.map(nombreCaso).map(esc).join(" → ")+'<br><span class="muted">Criterio de gravedad: Marta (asfixia por compresión) y Rosa (traumatismo craneal) primero; luego Luis y el saqueo (conductas de riesgo), doña Carmen (hipoglucemia), Andrés (esguince con crisis de pánico) y Daniel (ileso, aunque un niño solo es prioridad psicosocial). Las personas del puesto de atención ya están a salvo: reciben PAP cuando lo urgente está resuelto.</span></p>'+
+    '<p class="muted" id="envMsg">'+(S.enviado?"Ya enviaste tus resultados.":nDone()<TOTAL_CASOS?"Atiende todos los casos para poder enviar.":pend.length?"Primero muéstrale a tu docente la demostración pendiente.":"Envía tu informe y tus audios a tu docente.")+'</p>'+
+    '<div class="row"><button class="btn nar" id="bEnviar"'+(nDone()<TOTAL_CASOS||S.enviado||pend.length?" disabled":"")+'>Enviar a mi docente</button><button class="btn sec" id="bSeguir">Volver a la plaza</button></div>'+
+    '<p class="firma">by Bryan Palma · UPS</p>';
+  $("end").hidden=false;$("bEnviar").addEventListener("click",enviar);$("bSeguir").addEventListener("click",function(){$("end").hidden=true;paused=false;});
+  document.querySelectorAll("[data-dem]").forEach(function(b){b.addEventListener("click",function(){var id=b.getAttribute("data-dem");$("end").hidden=true;S.res[id].accion=null;demoFin=true;dlgModo="sismo";dlgId=id;fase=PMAP[id].pasos.indexOf("accion")+1;R(id).fase=fase;opsMez=null;senSel=null;render();$("dlg").hidden=false;});});
+}
+
+/* ============ FIREBASE (juegos-ups) ============ */
+function fbUrl(path,token){return FB.db+"/apps/"+FB.app+"/"+path+".json"+(token?"?auth="+encodeURIComponent(token):"");}
+function fbFail(r){return r.text().then(function(t){var m="error "+r.status;try{m=JSON.parse(t).error||m;}catch(e){}throw new Error(m);});}
+function enviar(){
+  var b=$("bEnviar");b.disabled=true;b.textContent="Enviando…";$("envMsg").textContent="Enviando tu informe y tus audios. No cierres esta ventana.";
+  var id=Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8),tot=totalGeneral();
+  var data={nombre:S.nombre,grupo:S.grupo||"",fecha:Date.now(),tiempo:Math.round(S.reloj),total:tot,nota:nota(tot),replicas:totalReplicas(),trivia:totalTrivia(),triviaDet:S.trivia,penal:S.penal,orden:S.orden,res:{},pap:{}};
+  PERSONAS.forEach(function(p){var r=S.res[p.id]||{};data.res[p.id]={total:totalPersona(p.id),tiempo:r.tiempo||0,llegada:r.llegada||0,escena:r.escena?r.escena.pts:0,senales:r.senales?r.senales.pts:null,accion:r.accion||null,triage:r.triage||null,abierta:r.abierta||null};});
+  var audios={};
+  EDADES.forEach(function(p){var r=S.pap[p.id]||{};data.pap[p.id]={total:totalPAP(p.id),resp:(r.resp||[]).map(function(x){return {tipo:x.tipo,texto:x.texto,pts:x.pts,crit:x.crit||[],err:x.err||[]};}),texto:r.texto||"",audio:!!AUD[p.id]};
+    if(AUD[p.id])audios[p.id]=AUD[p.id];});
+  var hayAudios=Object.keys(audios).length>0;
+  (hayAudios?fetch(fbUrl("audios/"+id),{method:"PUT",body:JSON.stringify(audios)}).then(function(r){if(!r.ok)return fbFail(r);}):Promise.resolve())
+  .then(function(){return fetch(fbUrl("entregas/"+id),{method:"PUT",body:JSON.stringify(data)}).then(function(r){if(!r.ok)return fbFail(r);});})
+  .then(function(){S.enviado=true;guardar();b.textContent="Enviado";$("envMsg").textContent="Listo: tu docente recibió tu informe"+(hayAudios?" y tus "+Object.keys(audios).length+" audios":"")+".";toast("Informe enviado.");})
+  .catch(function(e){b.disabled=false;b.textContent="Reintentar envío";$("envMsg").textContent="No se pudo enviar ("+(e.message||e)+"). Revisa tu conexión y vuelve a intentarlo.";});
+}
+
+/* ============ PANEL DOCENTE (en línea) ============ */
+var T={token:null,exp:0,data:{}};
+function abrirDocente(){paused=true;$("teacher").hidden=false;
+  if(T.token&&Date.now()<T.exp){cargarEntregas();return;}
+  $("tBox").innerHTML='<h2>Panel docente</h2><p class="muted">Entra con el correo y la contraseña de tu usuario docente en Firebase (proyecto juegos-ups).</p>'+
+    '<label class="muted" for="tEmail">Correo</label><input type="text" id="tEmail" value="'+TEACHER_EMAIL+'" autocomplete="username">'+
+    '<label class="muted" for="tPass" style="display:block;margin-top:8px">Contraseña</label><input type="password" id="tPass" autocomplete="current-password">'+
+    '<p class="muted" id="tErr" style="color:var(--rojo)"></p><div class="row"><button class="btn" id="tIn">Entrar</button><button class="btn sec" id="tOut">Cerrar</button></div><p class="firma">by Bryan Palma · UPS</p>';
+  $("tIn").addEventListener("click",login);$("tPass").addEventListener("keydown",function(e){if(e.key==="Enter")login();});$("tOut").addEventListener("click",cerrarDocente);$("tPass").focus();
+}
+function login(){var b=$("tIn");b.disabled=true;b.textContent="Entrando…";$("tErr").textContent="";
+  fetch("https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key="+FB.apiKey,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:$("tEmail").value.trim(),password:$("tPass").value,returnSecureToken:true})})
+  .then(function(r){return r.json();}).then(function(d){if(d.error){var m=d.error.message||"";throw new Error(/INVALID|PASSWORD|EMAIL_NOT_FOUND/.test(m)?"Correo o contraseña incorrectos.":/TOO_MANY/.test(m)?"Demasiados intentos. Espera unos minutos.":m);}
+    T.token=d.idToken;T.exp=Date.now()+55*60*1000;cargarEntregas();})
+  .catch(function(e){$("tErr").textContent=e.message||"No se pudo entrar.";b.disabled=false;b.textContent="Entrar";});}
+function cerrarDocente(){$("teacher").hidden=true;paused=!$("intro").hidden||!$("dlg").hidden||!$("end").hidden;}
+function tokenOk(){if(!T.token||Date.now()>T.exp){T.token=null;abrirDocente();return false;}return true;}
+function cargarEntregas(){if(!tokenOk())return;$("tBox").innerHTML='<p class="muted">Cargando entregas…</p>';
+  fetch(fbUrl("entregas",T.token)).then(function(r){if(!r.ok)return fbFail(r);return r.json();}).then(function(d){T.data=d||{};lista();})
+  .catch(function(e){$("tBox").innerHTML='<p>No se pudieron cargar las entregas: '+esc(e.message)+'</p><button class="btn sec" id="tOut">Cerrar</button>';$("tOut").addEventListener("click",cerrarDocente);});}
+function notaDe(e){return e.calif&&e.calif.nota!=null?e.calif.nota:e.nota;}
+function lista(){
+  var ids=Object.keys(T.data).sort(function(a,b){return (T.data[b].fecha||0)-(T.data[a].fecha||0);});
+  var grupos={};ids.forEach(function(id){grupos[T.data[id].grupo||"(sin grupo)"]=1;});
+  var h='<div class="row" style="justify-content:space-between"><h2>Entregas ('+ids.length+')</h2><div class="row"><select id="tGrupo" style="font:inherit;padding:6px;border:2px solid var(--tinta)"><option value="">Todos los grupos</option>'+Object.keys(grupos).sort().map(function(g){return '<option>'+esc(g)+'</option>';}).join("")+'</select>'+
+    '<button class="btn sec" id="tCsv">Excel (CSV)</button><button class="btn sec" id="tRe">Actualizar</button><button class="btn sec" id="tOut">Cerrar</button></div></div>';
+  if(!ids.length)h+='<p class="muted">Todavía no hay entregas. Aparecen aquí cuando un estudiante pulsa «Enviar a mi docente».</p>';
+  else{h+='<div class="tw"><table><tr><th>Estudiante</th><th>Grupo</th><th>Fecha</th><th>Plaza</th><th>PAP edades</th><th>Audios</th><th>Nota</th><th></th></tr>';
+    ids.forEach(function(id){var e=T.data[id],sis=0,pap=0,na=0;PERSONAS.forEach(function(p){var r=(e.res||{})[p.id];if(r)sis+=r.total||0;});EDADES.forEach(function(p){var r=(e.pap||{})[p.id];if(r){pap+=r.total||0;if(r.audio)na++;}});
+      h+='<tr data-g="'+esc(e.grupo||"(sin grupo)")+'"><td><b>'+esc(e.nombre)+'</b></td><td>'+esc(e.grupo||"—")+'</td><td>'+new Date(e.fecha).toLocaleString("es-EC")+'</td><td>'+sis+'</td><td>'+pap+'</td><td>'+na+'</td>'+
+      '<td><b>'+notaDe(e)+'</b>'+(e.calif?'':' <span class="muted">prelim.</span>')+'</td><td><button class="btn sec" style="font-size:15px;padding:5px 10px" data-ver="'+esc(id)+'">'+(e.calif?"Revisar":"Calificar")+'</button></td></tr>';});
+    h+='</table></div>';}
+  h+='<p class="firma">by Bryan Palma · UPS</p>';
+  $("tBox").innerHTML=h;$("tOut").addEventListener("click",cerrarDocente);$("tRe").addEventListener("click",cargarEntregas);$("tCsv").addEventListener("click",csv);
+  $("tGrupo").addEventListener("change",function(){var g=this.value;document.querySelectorAll("#tBox tr[data-g]").forEach(function(tr){tr.style.display=(!g||tr.getAttribute("data-g")===g)?"":"none";});});
+  document.querySelectorAll("[data-ver]").forEach(function(b){b.addEventListener("click",function(){revisar(b.getAttribute("data-ver"));});});
+}
+function sel(attr,val,max){var s='<select '+attr+'>';for(var v=0;v<=max;v++)s+='<option'+(v===+val?" selected":"")+'>'+v+'</option>';return s+'</select>';}
+function revisar(id){
+  if(!tokenOk())return;
+  var e=T.data[id],c=e.calif||{},cs=c.sismo||{},cp=c.pap||{};
+  var h='<div class="row" style="justify-content:space-between"><h2>'+esc(e.nombre)+'</h2><button class="btn sec" id="tVolver">Volver</button></div>'+
+    '<p class="muted">'+esc(e.grupo||"Sin grupo")+' · '+new Date(e.fecha).toLocaleString("es-EC")+' · Tiempo '+mmss(e.tiempo)+' · Réplicas '+e.replicas+'/'+REPLICAS_VENT.length*2+' · Trivia '+(e.trivia||0)+'/'+PREG_TRIVIA*2+' · Cable −'+(e.penal||0)+'<br>Orden: '+(e.orden||[]).map(nombreCaso).map(esc).join(" → ")+'</p>';
+  h+='<h3>PAP por grupos de edad</h3>';
+  EDADES.forEach(function(p){var r=(e.pap||{})[p.id]||{resp:[]},a=cp[p.id]||{};
+    h+='<div class="tcard"><h3>'+esc(p.nombre)+' · '+p.edad+' años · '+esc(p.grupo)+'</h3><div class="tw"><table><tr><th>Paso</th><th>Respuesta</th><th>Rúbrica</th><th>Pts</th></tr>'+
+      (r.resp||[]).map(function(x,j){var paso=p.pasos[j],v=a.pasos&&a.pasos[j]!=null?a.pasos[j]:x.pts;
+        var rub=x.tipo==="abierta"?paso.crit.map(function(cr,k){return '<li class="'+((x.crit||[])[k]?"si":"no")+'">'+esc(cr.d)+'</li>';}).join("")+(x.err||[]).map(function(er){return '<li class="err">'+esc(er)+'</li>';}).join(""):'<li class="'+(x.pts===3?"si":"no")+'">Opción múltiple</li>';
+        return '<tr><td><b>'+PASOS_PAP[j]+'</b></td><td>'+esc(x.texto)+(x.tipo==="abierta"?'<details class="exp"><summary>Respuesta experta</summary><p>'+esc(paso.experta)+'</p></details>':'')+'</td><td><ul class="crit">'+rub+'</ul><span class="muted">Auto: '+x.pts+'</span></td><td>'+sel('data-pp="'+p.id+'" data-pj="'+j+'"',v,3)+'</td></tr>';}).join("")+'</table></div>'+
+      '<p><b>Intervención en voz</b> · marca lo que cumple (1 punto cada uno)</p><div id="aud-'+p.id+'">'+(r.audio?'<p class="muted">Cargando audio…</p>':(r.texto?'<div class="mine"><small>Intervención escrita</small>'+esc(r.texto)+'</div>':'<p class="muted">Sin intervención registrada.</p>'))+'</div>'+
+      '<div class="oral">'+p.guia.map(function(g,j){var on=a.oral&&a.oral[j];return '<label><input type="checkbox" data-op="'+p.id+'" data-oj="'+j+'"'+(on?" checked":"")+'> '+esc(g)+'</label>';}).join("")+'</div></div>';});
+  h+='<h3 style="margin-top:14px">Triage en la plaza</h3>';
+  PERSONAS.forEach(function(p){var r=(e.res||{})[p.id]||{},ab=r.abierta||{},ac=r.accion||{},aj=cs[p.id]||{},vAb=aj.abierta!=null?aj.abierta:(ab.pts||0),vAc=aj.accion!=null?aj.accion:(ac.pts||0),base=(r.total||0)-(ab.pts||0)-(ac.pts||0),demo=p.accion.tipo==="demo";
+    h+='<div class="tcard"><h3>'+esc(p.nombre)+(p.incidente?' · incidente':' · tarjeta '+(r.triage?r.triage.id:"—")+' (correcta '+p.tri+')')+'</h3><p class="muted">Tiempo '+(r.tiempo||0)+' · Escena '+(r.escena||0)+(r.senales!=null?' · Señales '+r.senales:'')+(r.triage?' · Triage '+r.triage.pts:'')+'</p>'+
+      '<label>Acción'+(demo?' (demostración de respiración'+(ac.pendiente?', <b style="color:#B9800F">pendiente</b>':'')+')':'')+': '+sel('data-ac="'+p.id+'"',vAc,3)+'</label>'+
+      '<div class="mine"><small>Justificación</small>'+esc(ab.texto||"—")+'</div><ul class="crit">'+p.abierta.crit.map(function(cr,j){return '<li class="'+((ab.crit||[])[j]?"si":"no")+'">'+esc(cr.d)+'</li>';}).join("")+(ab.err||[]).map(function(x){return '<li class="err">'+esc(x)+'</li>';}).join("")+'</ul>'+
+      '<details class="exp"><summary>Respuesta experta</summary><p>'+esc(p.abierta.experta)+'</p></details><label>Justificación: '+sel('data-aj="'+p.id+'" data-base="'+base+'"',vAb,3)+'</label></div>';});
+  h+='<div class="totbar"><span id="tTot"></span><div class="row"><button class="btn sec" id="tDel" style="color:var(--rojo);border-color:var(--rojo)">Borrar entrega</button><button class="btn nar" id="tSave">Guardar calificación</button></div></div>';
+  $("tBox").innerHTML=h;$("teacher").scrollTop=0;
+  var extra=(e.replicas||0)+(e.trivia||0)-(e.penal||0);
+  function leer(){var s=extra,sis={},pap={};
+    document.querySelectorAll("[data-aj]").forEach(function(x){var pid=x.getAttribute("data-aj"),acv=+document.querySelector('[data-ac="'+pid+'"]').value;sis[pid]={abierta:+x.value,accion:acv};s+=+x.getAttribute("data-base")+(+x.value)+acv;});
+    EDADES.forEach(function(p){pap[p.id]={pasos:[],oral:[false,false,false,false,false]};});
+    document.querySelectorAll("[data-pp]").forEach(function(x){var v=+x.value;pap[x.getAttribute("data-pp")].pasos[+x.getAttribute("data-pj")]=v;s+=v;});
+    document.querySelectorAll("[data-op]").forEach(function(k){if(k.checked){pap[k.getAttribute("data-op")].oral[+k.getAttribute("data-oj")]=true;s++;}});
+    s=Math.max(0,s);return {s:s,sis:sis,pap:pap,n:nota(s)};}
+  function upd(){var q=leer();$("tTot").innerHTML='Total <b>'+q.s+'/'+MAX_TOTAL+'</b> · Nota <b>'+q.n+'/10</b>';}
+  document.querySelectorAll("#tBox select,#tBox input[type=checkbox]").forEach(function(x){x.addEventListener("change",upd);});upd();
+  $("tVolver").addEventListener("click",lista);
+  $("tSave").addEventListener("click",function(){if(!tokenOk())return;var q=leer(),b=$("tSave");b.disabled=true;b.textContent="Guardando…";
+    var calif={sismo:q.sis,pap:q.pap,total:q.s,nota:q.n,fecha:Date.now()};
+    fetch(fbUrl("entregas/"+id+"/calif",T.token),{method:"PUT",body:JSON.stringify(calif)}).then(function(r){if(!r.ok)return fbFail(r);e.calif=calif;toast("Calificación guardada.");lista();})
+    .catch(function(err){b.disabled=false;b.textContent="Guardar calificación";toast("No se pudo guardar: "+err.message);});});
+  $("tDel").addEventListener("click",function(){if(!confirm("¿Borrar definitivamente la entrega de "+e.nombre+"?"))return;
+    Promise.all([fetch(fbUrl("audios/"+id,T.token),{method:"DELETE"}),fetch(fbUrl("entregas/"+id,T.token),{method:"DELETE"})]).then(function(){delete T.data[id];lista();toast("Entrega borrada.");});});
+  if(EDADES.some(function(p){return ((e.pap||{})[p.id]||{}).audio;})){
+    fetch(fbUrl("audios/"+id,T.token)).then(function(r){if(!r.ok)return fbFail(r);return r.json();}).then(function(a){a=a||{};
+      EDADES.forEach(function(p){var box=$("aud-"+p.id);if(!box||!((e.pap||{})[p.id]||{}).audio)return;var au=a[p.id];
+        if(!au){box.innerHTML='<p class="muted">No se encontró el audio.</p>';return;}
+        var ext=au.mime.indexOf("mp4")>=0?"m4a":au.mime.indexOf("ogg")>=0?"ogg":"webm";
+        box.innerHTML='<audio controls src="'+au.data+'"></audio><p><a href="'+au.data+'" download="PAP_'+p.id+'_'+esc(String(e.nombre).replace(/\s+/g,"_"))+'.'+ext+'">Descargar audio</a> · '+mmss(au.dur||0)+'</p>';});})
+    .catch(function(err){EDADES.forEach(function(p){var box=$("aud-"+p.id);if(box&&((e.pap||{})[p.id]||{}).audio)box.innerHTML='<p class="muted">No se pudo cargar: '+esc(err.message)+'</p>';});});
+  }
+}
+function csv(){var g=$("tGrupo")?$("tGrupo").value:"";
+  var rows=[["Estudiante","Grupo","Fecha","Tiempo"].concat(PERSONAS.map(function(p){return p.nombre;}),EDADES.map(function(p){return "PAP "+p.nombre;}),["Réplicas","Trivia","Cable","Total /"+MAX_TOTAL,"Nota /10","Revisado","Orden"])];
+  Object.keys(T.data).sort(function(a,b){return (T.data[a].fecha||0)-(T.data[b].fecha||0);}).forEach(function(id){var e=T.data[id];if(g&&(e.grupo||"(sin grupo)")!==g)return;
+    rows.push([e.nombre,e.grupo||"",new Date(e.fecha).toLocaleString("es-EC"),mmss(e.tiempo)].concat(PERSONAS.map(function(p){var r=(e.res||{})[p.id];return r?r.total+(r.triage?" ("+r.triage.id+")":""):"";}),
+      EDADES.map(function(p){var r=(e.pap||{})[p.id];return r?r.total:"";}),[e.replicas,e.trivia||0,-(e.penal||0),e.calif?e.calif.total:e.total,notaDe(e),e.calif?"Sí":"No",(e.orden||[]).map(nombreCaso).join(" > ")]));});
+  var t="﻿"+rows.map(function(r){return r.map(function(v){return '"'+String(v==null?"":v).replace(/"/g,'""')+'"';}).join(";");}).join("\r\n");
+  var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t],{type:"text/csv;charset=utf-8"}));a.download="BrigadaPSI_resultados"+(g?"_"+g.replace(/\W+/g,"_"):"")+".csv";document.body.appendChild(a);a.click();a.remove();}
+
+/* ============ GUÍA ============ */
+function mostrarGuia(){paused=true;
+  $("guiaBox").innerHTML='<h3>Dos tareas en la misma emergencia</h3><p><b>En la plaza:</b> triage físico y psicológico de las víctimas (tarjetas roja, amarilla y verde). <b>En el puesto de atención (sur):</b> personas ya a salvo que necesitan PAP adaptados a su edad, con los cinco componentes de Slaikeu y una intervención en voz.</p>'+
+  '<h3>Tarjetas</h3><p><b style="color:var(--rojo)">Rojo:</b> riesgo vital o lesión grave. Se activa a los paramédicos y el PAP acompaña.<br><b style="color:#9A7400">Amarillo:</b> lesiones o cuadros que tú puedes atender. Primero lo físico, después el PAP.<br><b style="color:var(--verde)">Verde:</b> sin lesiones; necesidad emocional o conductual: PAP.</p>'+
+  '<h3>Eventos</h3><p>Réplicas: agáchate, cúbrete y sujétate, lejos de fachadas y postes. Saqueos: no enfrentes, protege a las personas y reporta. Aglomeraciones: órdenes claras desde un lugar visible. En cualquier momento puede aparecer una pausa de estudio y, más tarde, una trivia sorpresa.</p>'+
+  '<h3>Calificación</h3><p class="muted">Plaza: oportunidad, escena, señales, acción, triage y escrito (3 puntos cada uno). PAP por edades: 5 pasos de Slaikeu (3 puntos cada uno) y la intervención en voz (5 puntos, la califica tu docente). Réplicas: 2 cada una. Trivias: 2 por pregunta. Cable: −1 por entrada (máx. −3). Total: '+MAX_TOTAL+' puntos.</p>'+
+  '<div class="row"><button class="btn" id="bGuiaOk">Volver</button><button class="btn sec" id="bGuiaMan">Ver PAP por edades</button></div><p class="firma">by Bryan Palma · UPS</p>';
+  $("guia").hidden=false;$("bGuiaOk").addEventListener("click",function(){$("guia").hidden=true;paused=!$("dlg").hidden||!$("end").hidden||!$("intro").hidden;});
+  $("bGuiaMan").addEventListener("click",function(){$("guia").hidden=true;mostrarManual();});}
+
+/* ============ INICIO ============ */
+(function(){
+  var guardada=cargar()&&S.nombre;cargarAudios();
+  if(!S.pap)S.pap={};
+  if(!S.agenda)S.agenda=crearAgenda();
+  if(guardada){$("nombre").value=S.nombre;$("grupo").value=S.grupo||"";var rm=$("resumeMsg");rm.hidden=false;rm.textContent="Partida guardada: T+ "+mmss(S.reloj)+", "+nDone()+" de "+TOTAL_CASOS+" casos atendidos. Al entrar, continúas.";
+    if(S.spawn.saqueo!=null&&!S.done.saqueo&&!(S.res.saqueo&&S.res.saqueo.escena))iniciarSaqueo();
+    if(S.spawn.marta!=null&&!(S.res.marta&&S.res.marta.accion))iniciarAglomeracion();
+    PERSONAS.forEach(function(p){if(S.done[p.id])finalizarVictima(p.id,true);});
+    EDADES.forEach(function(p){if(doneE(p.id))marcarE(p.id);});}
+  PERSONAS.forEach(function(p){if(S.estado[p.id]==null)S.estado[p.id]=100;});
+  $("bEntrar").addEventListener("click",function(){var n=$("nombre").value.trim();if(n.length<5){toast("Escribe tu nombre completo para continuar.");$("nombre").focus();return;}
+    S.nombre=n;S.grupo=$("grupo").value.trim();guardar();$("intro").hidden=true;$("hud").hidden=false;$("joy").hidden=false;
+    var hint=$("hint");hint.hidden=false;hint.textContent=isCoarse?"Joystick para moverte · arrastra para girar":"W A S D para moverte · Shift para correr · E para atender";setTimeout(function(){hint.hidden=true;},7000);
+    paused=false;jugando=true;if(S.reloj<1)radio("Sismo de magnitud 7,2. Brigada, a la plaza del mercado: hay personas en crisis.");actualizarVics();if(nDone()===TOTAL_CASOS)mostrarFin();});
+  $("nombre").addEventListener("keydown",function(e){if(e.key==="Enter")$("bEntrar").click();});
+  $("talk").addEventListener("click",function(){if(cercano)atender(cercano);});
+  $("bGuia").addEventListener("click",mostrarGuia);$("bEdades").addEventListener("click",mostrarManual);$("bFin").addEventListener("click",mostrarFin);$("bDocente1").addEventListener("click",abrirDocente);
+  loop();
+})();
+</script>
+</body>
+</html>
